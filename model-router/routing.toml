@@ -20,3 +20,14 @@ allowed_efforts = ["low", "medium", "high"]
 model = "gpt-6-astra"
 reasoning_effort = "high"
 allowed_efforts = ["low", "medium", "high"]
+
+# Optional remote strategy; service credentials belong only in environment variables.
+[strategy]
+enabled = false
+provider = "remote"
+timeout_seconds = 8
+minimum_confidence = 0.65
+fail_mode = "fallback"
+max_decisions_per_task = 12
+max_retries_per_stage = 2
+max_transitions = 24

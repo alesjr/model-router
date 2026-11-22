@@ -74,3 +74,11 @@ Use subagente nativo somente se ferramenta aceitar modelo e esforço explicitame
 ### Telemetria opcional
 
 Coleta local opt-in; não é etapa obrigatória de cada trabalhador nem habilitação global. Para comandos, snapshots, cobertura e limites de privacidade, consulte a [referência de integração](references/integration.md), que acompanha a skill instalada. `router.py run --telemetry` registra associação explícita de execução; não muda política nem confirma modelo efetivo.
+
+### Workflow com estratégia opcional
+
+Para planos com dependências e escolha entre agentes elegíveis, use o núcleo de workflow descrito na [referência de workflow](references/workflow.md). Construa somente contratos autorizados e catálogo fiel às capacidades disponíveis. `decide` retorna contrato resolvido e prompt com escopo para despacho nativo; `run --workflow` seleciona apenas CLI. Despache somente `ready`, uma vez, e registre evidência com `outcome`; `pending` nunca deve ser redispatchado. Retorno zero não aceita trabalho, e `finish` exige todos os critérios aceitos. Em `test_execution`, `tests_passed=true` confirma o resultado esperado no contrato, inclusive RED esperado.
+
+A tabela `[strategy]` vem desabilitada. `--strategy`/`--no-strategy` e aliases `--decisions`/`--no-decisions` controlam somente a preferência de consulta. Serviço indisponível ou sem acesso mantém fallback gratuito. O cliente transmite resumo aprovado e candidatos opacos; nunca envie instruções, contratos, critérios, caminhos, logs ou segredos no resumo. O coordenador continua responsável por modelo/esforço, limites de contexto, escopo, autorização e evidência. Recomendação não altera política econômica nem autoriza execução no pai.
+
+Decisions é um adicional implementado fora do pacote público, no serviço privado. Token do serviço e origem HTTPS são configurados por ambiente; credencial upstream fica somente no servidor. Ativação não prova assinatura. A integração pretendida com Agents.ai ainda não verifica compras; não invente endpoints de pagamento, direitos ou mecanismos de desbloqueio. Não implante, instale ou altere configuração global como efeito colateral do workflow.

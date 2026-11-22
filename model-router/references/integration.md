@@ -214,3 +214,11 @@ Abra uma nova sessão e invoque `$model-router`. Para ativação recorrente, cop
 ## Limites
 
 Classificação de conteúdo é semântica e depende de inspeção da tarefa; palavras-chave não bastam. Política resolve tipos declarados e complexidade declarada, não comprova correção da classificação. Ordem de custo é configuração manual, não preço verificado. Modelo/esforço passados ao processo são solicitados, não confirmação de modelo usado; registre `requested` e `verified` separadamente.
+
+## Workflow e extensões privadas
+
+A [referência de workflow](workflow.md) documenta `decide`, `outcome` e `run --workflow`, com [exemplo instalável](workflow.json). O núcleo mantém DAG, elegibilidade, reservas, política econômica e evidência. `[strategy]` é opcional e desabilitada; aliases legados de configuração/flags são aceitos. O conector HTTPS usa `MODEL_ROUTER_SERVICE_URL` e `MODEL_ROUTER_SERVICE_TOKEN`; não recebe chave upstream. Falta de serviço mantém seleção determinística gratuita, sem remover limites ou bloqueios de autorização local.
+
+Código comercial Decisions fica no serviço privado e não acompanha a skill nem o bundle da barra. Ambos os instaladores aplicam `public-manifest.json` e incluem LICENSE. Manifesto/helper operam somente sobre a árvore-fonte pública, sem buscar licença ou arquivos em diretórios pais. Atualize a instalação a partir da fonte completa; o subconjunto da barra não é uma fonte completa para reinstalar a skill.
+
+Servidor autoriza cada capacidade e aplica validade, revogação, quota e idempotência; ativação local não concede assinatura. Agents.ai é a plataforma futura pretendida, mas integração de cobrança permanece pendente de contrato oficial. Não existe serviço implantado ou compra verificada demonstrada por esta documentação.

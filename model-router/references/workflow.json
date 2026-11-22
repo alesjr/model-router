@@ -1,0 +1,42 @@
+{
+  "id": "inspect-and-document",
+  "objective": "Inspect the authorized component and document its observed behavior.",
+  "steps": [
+    {
+      "id": "inspect",
+      "stage": "analyze",
+      "contract": {
+        "id": "inspect-component",
+        "task_type": "analysis",
+        "complexity": "medium",
+        "instructions": "Read the authorized component and report its current behavior. Do not edit files or run tests or operations.",
+        "acceptance_criteria": ["Observed behavior is explained with file references."],
+        "context_mode": "none"
+      },
+      "depends_on": []
+    },
+    {
+      "id": "document",
+      "stage": "document",
+      "contract": {
+        "id": "document-component",
+        "task_type": "implementation",
+        "complexity": "low",
+        "instructions": "Document the authorized component behavior using repository evidence. Do not change functional code or tests, and do not run tests or operations.",
+        "acceptance_criteria": ["Documentation describes the observed behavior with accurate references."],
+        "context_mode": "none"
+      },
+      "depends_on": ["inspect"]
+    }
+  ],
+  "agents": [
+    {
+      "id": "local-cli",
+      "task_types": ["analysis", "implementation"],
+      "mechanism": "cli",
+      "available": true,
+      "model_selection": true,
+      "effort_selection": true
+    }
+  ]
+}

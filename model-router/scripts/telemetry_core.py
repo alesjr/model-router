@@ -61,6 +61,7 @@ class Telemetry:
             CREATE TABLE IF NOT EXISTS cursors (path TEXT PRIMARY KEY, identity TEXT, offset INTEGER, fingerprint TEXT, thread_id TEXT);
             CREATE TABLE IF NOT EXISTS diagnostics (key TEXT PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS invocations (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS source_generations (path TEXT PRIMARY KEY, generation INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS observations (
                 path TEXT NOT NULL, generation INTEGER NOT NULL, offset INTEGER NOT NULL,
@@ -555,6 +556,7 @@ class Telemetry:
             complete = bool(records) and not relevant and not gaps and not missing_time and all(r["coverage"] == "detailed" and r.get("model_reported") and all(v is not None for v in r["usage"].values()) for r in records)
             return {"schema_version": 1, "date": date, "timezone": self.timezone, "revision": int(self._state("revision")),
                     **self._freshness(),
+                    "decisions": self.decisions_summary(date) if session_id is None else None,
                     "totals": totals(records), "by_model": {m: totals(v) for m, v in by_model.items()}, "by_session": sessions,
                     "by_role": {role: totals(values) for role, values in roles.items()}, "coordinator_totals": totals(roles["coordinator"]),
                     "coverage": {"complete": bool(complete), "baseline": [c for c in relevant if c["code"] == "baseline"],
@@ -667,6 +669,12 @@ class Telemetry:
                                "schema_version": 1, "project": str(self.project), "session_id": self._session(tid, threads) if tid else None,
                                "parent_thread_id": threads.get(tid, {}).get("parent_thread_id"), "turn_id": None,
                                "model_verified": False, "model_reported": None, "source": "router", "revision": int(self._state("revision")), "timezone": self.timezone})
+        for row in self.db.execute("SELECT data FROM decisions ORDER BY id"):
+            event = json.loads(row[0])
+            output.append({**event, "kind": "routing_decision", "schema_version": 1,
+                           "project": str(self.project), "source": "strategy",
+                           "model_verified": False, "revision": int(self._state("revision")),
+                           "timezone": self.timezone})
         return sorted(output, key=lambda e: (e.get("timestamp") or "", e.get("thread_id") or "", e["kind"]))
 
     def _daily_digest(self, events, summary):
@@ -798,4 +806,75 @@ class Telemetry:
             tid = data.get("thread_id")
             if tid and not self.db.execute("SELECT 1 FROM threads WHERE id=?", (tid,)).fetchone():
                 self.db.execute("INSERT INTO threads VALUES (?,?,1)", (tid, encode({"thread_id": tid, "session_id": None, "parent_thread_id": None, "root_observed": False})))
+            self._set("revision", int(self._state("revision")) + 1)
+
+
+    @snapshot
+    def decisions_summary(self, date):
+        """Separate API observations; never additive with worker token totals."""
+        datetime.strptime(date, "%Y-%m-%d")
+        events = [json.loads(row[0]) for row in self.db.execute("SELECT data FROM decisions")]
+        daily = [e for e in events if timestamp(e["timestamp"]).astimezone(self.zone).date().isoformat() == date]
+        calls = [e for e in daily if e.get("provider") == "remote"]
+        observed = [e["usage"] for e in calls if e.get("usage") is not None]
+        return {"selection_count": len(daily), "observed_api_attempts": len(calls),
+                "observed_usage": {key: sum(u[key] for u in observed) if observed else None
+                                   for key in ("input_tokens", "output_tokens", "total_tokens")},
+                "usage_coverage": "partial_observations", "cost": None,
+                "model_verified": False}
+
+    def record_decision(self, event):
+        """Persist a typed whitelist only; no prompt, response, command or exception text."""
+        from strategy_contract import parse_usage, number, STAGES, STRATEGY_CODES
+        require_enabled(self.project)
+        if not isinstance(event, dict):
+            raise ValueError("invalid_decision_event")
+        def identifier(value, required=False):
+            if value is None and not required:
+                return None
+            if (not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", value)
+                    or re.search(r"(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)", value)):
+                raise ValueError("invalid_decision_identifier")
+            return value
+        data = {key: identifier(event.get(key), key in {"decision_id", "task_id"})
+                for key in ("decision_id", "task_id", "recommended_agent", "selected_agent")}
+        at = timestamp(event.get("timestamp"))
+        if at is None:
+            raise ValueError("invalid_decision_timestamp")
+        data["timestamp"] = at.isoformat()
+        for key in ("previous_stage", "next_stage"):
+            value = event.get(key)
+            if value is not None and value not in STAGES:
+                raise ValueError("invalid_decision_stage")
+            data[key] = value
+        accepted = event.get("recommendation_accepted")
+        if type(accepted) is not bool:
+            raise ValueError("invalid_decision_acceptance")
+        data["recommendation_accepted"] = accepted
+        reasons = STRATEGY_CODES | {"dry_run", "disabled", "decision_limit", "unique_candidate", "unsafe_payload",
+                                   "low_confidence", "continuation_not_recommended"}
+        reason = event.get("fallback_reason")
+        if reason is not None and reason not in reasons:
+            raise ValueError("invalid_decision_reason")
+        data["fallback_reason"] = reason
+        provider = event.get("provider")
+        if provider not in (None, "remote"):
+            raise ValueError("invalid_decision_provider")
+        data["provider"] = provider
+        latency, count = event.get("latency_ms"), event.get("call_count")
+        if latency is not None and not number(latency, 0, 86400000):
+            raise ValueError("invalid_decision_latency")
+        if type(count) is not int or count < 0:
+            raise ValueError("invalid_decision_count")
+        data.update(latency_ms=latency, call_count=count, usage=parse_usage(event.get("usage")), cost=None,
+                    model_reported=None)
+        with self.lock, self.db:
+            require_enabled(self.project)
+            previous = self.db.execute("SELECT data FROM decisions WHERE id=?", (data["decision_id"],)).fetchone()
+            encoded = encode(data)
+            if previous is not None:
+                if previous[0] != encoded:
+                    raise ValueError("decision_event_conflict")
+                return
+            self.db.execute("INSERT INTO decisions VALUES (?,?)", (data["decision_id"], encoded))
             self._set("revision", int(self._state("revision")) + 1)

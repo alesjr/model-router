@@ -32,8 +32,11 @@ def _nonempty_string(value: object) -> bool:
 def _validate_policy(policy: object) -> None:
     if not isinstance(policy, dict):
         raise ValueError("Política deve ser um objeto TOML.")
-    if set(policy) != {"cost_order", "complexity_profiles", "profiles"}:
-        raise ValueError("Política exige somente cost_order, complexity_profiles e profiles.")
+    required = {"cost_order", "complexity_profiles", "profiles"}
+    if not required <= set(policy) or set(policy) - required - {"decisions", "strategy"}:
+        raise ValueError("Política exige cost_order, complexity_profiles e profiles; strategy é opcional (decisions é alias legado).")
+    if "decisions" in policy or "strategy" in policy:
+        _workflow_module().load_config(policy)
     order = policy["cost_order"]
     if (not isinstance(order, list) or not order
             or not all(_nonempty_string(model) for model in order)
@@ -282,22 +285,84 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _workflow_module():
+    scripts = str(Path(__file__).resolve().parent)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import workflow
+    return workflow
+
+
+def _workflow(args, policy):
+    module = _workflow_module()
+    if args.state is None:
+        raise ValueError("Workflow exige --state explícito.")
+    plan = json.loads(args.workflow.read_text(encoding="utf-8"))
+    if args.action == "outcome":
+        outcome = json.loads(args.result.read_text(encoding="utf-8"))
+        return module.record_outcome(plan, args.state, outcome), 0
+    if args.decisions is not None:
+        key = "decisions" if "decisions" in policy else "strategy"
+        policy = {**policy, key: {**policy.get(key, {}), "enabled": args.decisions}}
+    if args.action == "run":
+        _validate_cwd(args.cwd)
+    project = args.telemetry_project if args.telemetry else None
+    if args.telemetry and project is None:
+        project = args.cwd if args.action == "run" else Path.cwd()
+    payload = module.select_next(plan, policy, args.state, dry_run=args.dry_run,
+                                telemetry_project=project,
+                                execution_mechanism="cli" if args.action == "run" else None)
+    if (args.action == "run" and payload.get("dispatch")
+            and payload["dispatch"]["mechanism"] != "cli"):
+        return {**payload, "status": "blocked", "fallback_reason": "native_dispatch_required"}, 1
+    if args.action == "run" and payload["status"] == "ready":
+        if args.dry_run:
+            payload["execution"] = {"command": build_command(payload["task"], args.cwd),
+                                    "prompt": _build_prompt(payload["task"])}
+        else:
+            execution = execute_task(payload["task"], args.cwd, args.timeout,
+                                     telemetry=args.telemetry, telemetry_project=project)
+            payload.update(status="pending", execution=execution)
+            return payload, 0 if execution["status"] == "success" else 1
+    return payload, 1 if payload["status"] == "blocked" else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("route", "run"):
+    for action in ("route", "run", "decide", "outcome"):
         command = commands.add_parser(action)
-        command.add_argument("--task", type=Path, required=True)
+        if action == "run":
+            source = command.add_mutually_exclusive_group(required=True)
+            source.add_argument("--task", type=Path)
+            source.add_argument("--workflow", type=Path)
+        elif action == "route":
+            command.add_argument("--task", type=Path, required=True)
+        else:
+            command.add_argument("--workflow", type=Path, required=True)
+        if action != "route":
+            command.add_argument("--state", type=Path)
+        if action == "outcome":
+            command.add_argument("--result", type=Path, required=True)
+        if action in ("run", "decide"):
+            activation = command.add_mutually_exclusive_group()
+            activation.add_argument("--strategy", "--decisions", dest="decisions", action="store_true")
+            activation.add_argument("--no-strategy", "--no-decisions", dest="decisions", action="store_false")
+            command.set_defaults(decisions=None)
+            command.add_argument("--dry-run", action="store_true")
+            command.add_argument("--telemetry", action="store_true")
+            command.add_argument("--telemetry-project", type=Path)
         command.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
         if action == "run":
             command.add_argument("--cwd", type=Path, required=True)
             command.add_argument("--timeout", type=_positive_int, default=600)
-            command.add_argument("--dry-run", action="store_true")
-            command.add_argument("--telemetry", action="store_true")
-            command.add_argument("--telemetry-project", type=Path)
     args = parser.parse_args(argv)
     try:
         policy = load_policy(args.policy)
+        if getattr(args, "workflow", None) is not None:
+            payload, exit_code = _workflow(args, policy)
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return exit_code
         task = json.loads(args.task.read_text(encoding="utf-8"))
         resolved = resolve_task(task, policy)
         if args.action == "route":

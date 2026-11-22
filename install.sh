@@ -34,13 +34,8 @@ try:
     source = (Path(sys.argv[1]).resolve().parent / "model-router").resolve()
     destination = args.dest.expanduser() if args.dest is not None else Path.home() / ".agents/skills/model-router"
     destination = Path(os.path.abspath(destination))
-    required = ("SKILL.md", "routing.toml", "scripts/router.py", "scripts/telemetry.py",
-                "scripts/telemetry_core.py", "scripts/telemetry_records.py", "scripts/router_telemetry.py",
-                "scripts/telemetry_settings.py",
-                "references/integration.md", "agents/openai.yaml")
-    for relative in required:
-        if not (source / relative).is_file():
-            raise ValueError(f"Pacote incompleto: arquivo ausente {source / relative}")
+    sys.path.insert(0, str(source / "scripts"))
+    from public_package import copy_public_package
     if os.path.lexists(destination):
         raise ValueError(
             f"Destino já existe: {destination}. Nenhum arquivo foi substituído. "
@@ -52,7 +47,7 @@ try:
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".model-router-install-", dir=destination.parent) as temporary:
         staged = Path(temporary) / "model-router"
-        shutil.copytree(source, staged, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+        copy_public_package(source, staged)
         # Exclusive creation also refuses a destination created while staging, including symlinks.
         destination.mkdir()
         try:

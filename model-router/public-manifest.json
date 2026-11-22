@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "files": [
+    "LICENSE",
+    "SKILL.md",
+    "routing.toml",
+    "public-manifest.json",
+    "agents/openai.yaml",
+    "scripts/router.py",
+    "scripts/workflow.py",
+    "scripts/workflow_state.py",
+    "scripts/strategy_contract.py",
+    "scripts/remote_strategy.py",
+    "scripts/public_package.py",
+    "scripts/telemetry.py",
+    "scripts/telemetry_core.py",
+    "scripts/telemetry_records.py",
+    "scripts/telemetry_settings.py",
+    "scripts/router_telemetry.py",
+    "scripts/statusbar_install.py",
+    "scripts/codex_status.py",
+    "scripts/usage_dashboard.py",
+    "assets/usage.html",
+    "references/integration.md",
+    "references/workflow.md",
+    "references/workflow.json"
+  ],
+  "statusbar": [
+    "LICENSE",
+    "scripts/codex_status.py",
+    "scripts/telemetry.py",
+    "scripts/telemetry_core.py",
+    "scripts/telemetry_records.py",
+    "scripts/telemetry_settings.py",
+    "scripts/strategy_contract.py",
+    "scripts/usage_dashboard.py",
+    "assets/usage.html"
+  ]
+}

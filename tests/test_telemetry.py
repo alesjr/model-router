@@ -1,4 +1,5 @@
 import contextlib
+from contextlib import closing
 import importlib.util
 import io
 import json
@@ -559,7 +560,7 @@ class TelemetryTests(unittest.TestCase):
         exported = (logs / "2026-10-26" / manifest["events"]).read_text(encoding="utf-8")
         for index in range(5):
             self.assertIn(f'"response_id":"r-{index}"', exported)
-        with sqlite3.connect(telemetry.directory / "telemetry.sqlite3") as db:
+        with closing(sqlite3.connect(telemetry.directory / "telemetry.sqlite3")) as db, db:
             persisted = [json.loads(row[0]) for row in db.execute("SELECT data FROM events")]
         self.assertEqual(sum(event["kind"] == "token_usage_record" for event in persisted), 5)
 
@@ -684,7 +685,7 @@ class TelemetryTests(unittest.TestCase):
         initial_manifest = json.loads((telemetry.logs / "2026-10-26" / "current.json").read_text(encoding="utf-8"))
         telemetry.close()
 
-        with sqlite3.connect(store) as legacy:
+        with closing(sqlite3.connect(store)) as legacy, legacy:
             legacy.execute("DELETE FROM state WHERE key='reconciliation_version'")
             legacy.commit()
             before = {table: legacy.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
@@ -692,7 +693,7 @@ class TelemetryTests(unittest.TestCase):
 
         migrated = self.addCleanupCollector(Telemetry(self.project, sources=[self.source]))
         self.assertEqual(int(migrated._state("revision")), initial_revision + 1)
-        with sqlite3.connect(store) as upgraded:
+        with closing(sqlite3.connect(store)) as upgraded, upgraded:
             after_migration = {table: upgraded.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
                                for table in ("events", "cursors", "observations")}
         self.assertEqual(after_migration, before)

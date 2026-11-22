@@ -14,6 +14,7 @@ import sys
 import tempfile
 import uuid
 
+from public_package import copy_public_package
 from telemetry_settings import _global_path, _read, get_settings, set_telemetry
 
 START = "# >>> model-router statusbar >>>"
@@ -248,11 +249,7 @@ def install_statusbar(prefix: Path, bashrc: Path, *, enable_telemetry: bool = Fa
     try:
         bundle.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix=".statusbar-staging-", dir=bundle.parent))
-        shutil.copytree(source / "scripts", staging / "scripts",
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
-        if (source / "assets").is_dir():
-            shutil.copytree(source / "assets", staging / "assets",
-                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+        copy_public_package(source, staging, bundle=True)
         (staging / BUNDLE_MARKER).write_text(json.dumps({"owner": MANAGED}) + "\n", encoding="utf-8")
         if old_bundle:
             destination = bundle.with_name("statusbar.backup." + uuid.uuid4().hex)

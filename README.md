@@ -181,6 +181,20 @@ Na cópia de desenvolvimento, o script está em `model-router/scripts/router.py`
 
 `status=success` comprova apenas retorno zero. O executor mantém `model_verified=false`: os parâmetros registram modelo/esforço solicitados, não confirmam a inferência efetiva. Registre `requested` e `verified` separadamente ao avaliar o resultado.
 
+## Workflow e adicional privado
+
+O núcleo gratuito agora inclui workflow com dependências, catálogo explícito de agentes, reservas SQLite, evidência de aceitação e fallback determinístico. `decide`, `outcome` e `run --workflow` reutilizam o roteador existente. `route` e `run --task` continuam sem consultar serviços. Testes e operações permanecem em `economy/low`.
+
+A estratégia remota é opcional e vem desabilitada em `[strategy]`. O conector público envia somente resumo aprovado e candidatos opacos já elegíveis; a resposta não pode escolher modelos, executar comandos ou ampliar permissões. Configure a origem HTTPS em `MODEL_ROUTER_SERVICE_URL` e token opaco em `MODEL_ROUTER_SERVICE_TOKEN` somente quando um operador fornecer acesso. A chave do provedor upstream permanece no servidor. `--strategy`/`--no-strategy` controlam ativação; os aliases antigos `--decisions`/`--no-decisions` e políticas legadas continuam aceitos.
+
+Decisions é o primeiro adicional com implementação em serviço privado separado, fora da árvore pública e dos artefatos gratuitos. Ativação local não concede acesso: servidor verifica autenticação, direitos atuais, validade, revogação e cota antes de consultar o provedor. Código local do serviço não representa implantação ou compra verificada. Agents.ai é a plataforma futura pretendida; integração de pagamento aguarda contrato oficial de eventos/API e não está implementada. Nenhum checkout ou mecanismo de cobrança foi criado.
+
+Veja a [referência de workflow](model-router/references/workflow.md) para ativação, catálogo, despacho nativo/CLI, evidência RED/GREEN, limites, privacidade e diagnóstico. O [exemplo JSON](model-router/references/workflow.json) acompanha a skill. `--dry-run` não chama rede, não executa trabalhador e não altera estado. Workflow desabilitado mantém operação gratuita com estado local; indisponibilidade do serviço usa fallback sem remover limites de execução.
+
+Ambos os instaladores copiam somente arquivos declarados em [public-manifest.json](model-router/public-manifest.json), incluindo a licença pública existente. Não copiam módulos comerciais, arquivos desconhecidos nem symlinks selecionados. O instalador da skill e o bundle da barra compartilham o helper de empacotamento; ignorar um arquivo no Git não controla sua distribuição. A política de uso do núcleo continua a licença não comercial existente, sem alteração.
+
+A separação local foi implementada para validação. GREEN/revisão desta fronteira ainda precisam de evidência própria; verificações históricas abaixo não cobrem automaticamente o novo serviço, pagamento ou disponibilidade real do provedor.
+
 ## Telemetria local opcional
 
 ### Barra de status e painel de uso local
@@ -307,7 +321,14 @@ model-router/
   SKILL.md                        Procedimento de classificação e despacho
   routing.toml                    Política local de custo e esforço
   agents/openai.yaml              Metadados de descoberta da skill
+  public-manifest.json            Allowlist da skill e do bundle da barra
+  LICENSE                         Cópia intacta da licença pública
   scripts/router.py               Validação JSON/TOML e alternativa Codex CLI
+  scripts/workflow.py             Seleção local, evidência e fallback
+  scripts/workflow_state.py       Estado operacional SQLite
+  scripts/strategy_contract.py    Protocolo neutro versionado
+  scripts/remote_strategy.py      Conector HTTPS para serviço opcional
+  scripts/public_package.py       Cópia restrita ao manifesto público
   scripts/telemetry.py            CLI local de coleta e consulta
   scripts/telemetry_core.py       Armazenamento, sincronização e exportação
   scripts/telemetry_records.py    Normalização e dimensões reportadas de uso
@@ -318,6 +339,8 @@ model-router/
   scripts/usage_dashboard.py      Snapshot HTML local a partir de JSON
   assets/usage.html               Interface offline do painel de uso
   references/integration.md       Ativação e contratos de trabalhadores
+  references/workflow.md          Workflow, estratégia e diagnóstico
+  references/workflow.json        Exemplo de plano e catálogo explícito
 install-statusbar.sh              Atalho para instalar o launcher
 tests/
   test_router.py                  Testes unitários do roteador e executor

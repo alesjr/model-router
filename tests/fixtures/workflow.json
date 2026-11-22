@@ -1,0 +1,36 @@
+{
+  "id": "workflow",
+  "objective": "Resumo aprovado sem segredos",
+  "steps": [
+    {
+      "id": "implementation",
+      "stage": "implement",
+      "contract": {
+        "id": "implement-summary",
+        "task_type": "implementation",
+        "complexity": "medium",
+        "instructions": "Implement the approved summary.",
+        "acceptance_criteria": ["Summary matches approved facts."]
+      },
+      "depends_on": []
+    }
+  ],
+  "agents": [
+    {
+      "id": "worker-cli",
+      "task_types": ["implementation", "test_authoring", "test_execution", "operations"],
+      "mechanism": "cli",
+      "available": true,
+      "model_selection": true,
+      "effort_selection": true
+    },
+    {
+      "id": "worker-native",
+      "task_types": ["implementation", "analysis", "review"],
+      "mechanism": "native",
+      "available": true,
+      "model_selection": true,
+      "effort_selection": true
+    }
+  ]
+}
