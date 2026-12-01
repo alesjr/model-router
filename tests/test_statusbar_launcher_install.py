@@ -44,10 +44,10 @@ class StatusFormattingTests(unittest.TestCase):
                 rendered = statusbar.format_status(payload, width=width)
                 self.assertIn("3", rendered)
                 self.assertIn("Skills", rendered)
-                self.assertRegex(rendered.lower(), r"projeto|proj")
+                self.assertRegex(rendered.lower(), r"project|proj")
                 self.assertLessEqual(len(rendered), width)
                 if width == 45:
-                    self.assertRegex(rendered, r"\+\d+ modelos")
+                    self.assertRegex(rendered, r"\+\d+ models")
 
     def test_session_scope_is_labeled_as_session(self):
         rendered = statusbar.format_status({
@@ -57,7 +57,7 @@ class StatusFormattingTests(unittest.TestCase):
             "agents": [{"status": "active", "model_reported": "gpt-6.1"}],
         }, width=80)
         self.assertIn("1", rendered)
-        self.assertRegex(rendered.lower(), r"sess[aã]o")
+        self.assertIn("session", rendered.lower())
         self.assertLessEqual(len(rendered), 80)
 
     def test_counts_running_coordinators_and_workers_without_historical_unknowns(self):
@@ -84,12 +84,12 @@ class StatusFormattingTests(unittest.TestCase):
             {"role": "worker", "status": "active", "active_flags": ["waitingOnUserInput"]},
             {"role": "worker", "status": "active"},
         ]})
-        self.assertIn("Rodando: 1", waiting)
-        self.assertIn("aguardando: 2", waiting.lower())
-        self.assertIn("modelo não informado", waiting.lower())
+        self.assertIn("Running: 1", waiting)
+        self.assertIn("waiting: 2", waiting.lower())
+        self.assertIn("model not reported", waiting.lower())
         self.assertIn("0", statusbar.format_status({"available": True, "agents": []}))
         unavailable = statusbar.format_status({"available": False, "agents": []})
-        self.assertIn("indisponíveis", unavailable)
+        self.assertIn("unavailable", unavailable.lower())
         self.assertNotIn("0", unavailable)
 
     def test_model_versions_remain_distinct_and_width_is_respected(self):

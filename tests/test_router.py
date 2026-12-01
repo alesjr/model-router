@@ -99,7 +99,7 @@ class RouterTests(unittest.TestCase):
     def test_explicit_expensive_profile_or_model_conflicts_are_rejected(self):
         for fields in ({"profile": "strong"}, {"model": "gpt-6-astra"},
                        {"reasoning_effort": "high"}):
-            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, "(?i)(incompat|rota|perfil|forç|forc)"):
+            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, "(?i)(incompat|route|profile|force|effort)"):
                 router.resolve_task(task(task_type="operations", **fields), self.policy)
 
     def test_policy_rejects_cost_order_that_places_economy_after_expensive_model(self):
@@ -107,16 +107,16 @@ class RouterTests(unittest.TestCase):
             'cost_order = ["gpt-6-luna", "gpt-6.1-sol", "gpt-6-astra"]',
             'cost_order = ["gpt-6.1-sol", "gpt-6-luna", "gpt-6-astra"]')
         self.policy_path.write_text(content, encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "(?i)(custo|econôm|econom)"):
+        with self.assertRaisesRegex(ValueError, "(?i)(cost|econom)"):
             router.load_policy(self.policy_path)
 
     def test_policy_rejects_missing_profile_invalid_efforts_and_malformed_toml(self):
         cases = [
-            (policy_text().replace('medium = "standard"\n', ""), "(?i)(perfil|complexidade)"),
-            (policy_text().replace('[profiles.standard]', '[profiles.standard_missing]'), "(?i)(perfil|standard)"),
+            (policy_text().replace('medium = "standard"\n', ""), "(?i)(profile|complexity)"),
+            (policy_text().replace('[profiles.standard]', '[profiles.standard_missing]'), "(?i)(profile|standard)"),
             (policy_text().replace('allowed_efforts = ["low", "medium", "high"]',
-                                   'allowed_efforts = ["fast"]', 1), "(?i)(esforço|esforc|effort)"),
-            ("cost_order = [\n", "(?i)(toml|política|politica)")
+                                   'allowed_efforts = ["fast"]', 1), "(?i)(effort)"),
+            ("cost_order = [\n", "(?i)(toml|policy)")
         ]
         for content, message in cases:
             with self.subTest(message=message):
@@ -141,7 +141,7 @@ class RouterTests(unittest.TestCase):
     def test_resolve_validates_policy_even_when_caller_did_not_load_file(self):
         broken = dict(self.policy)
         broken["cost_order"] = ["gpt-6-astra", "gpt-6-luna"]
-        with self.assertRaisesRegex(ValueError, "(?i)(custo|econôm|econom)"):
+        with self.assertRaisesRegex(ValueError, "(?i)(cost|econom)"):
             router.resolve_task(task(), broken)
 
     def test_context_mode_defaults_to_relevant_and_validates_mode_context_pairs(self):
@@ -259,8 +259,8 @@ class RouterTests(unittest.TestCase):
                     router.execute_task(resolved, self.root, 10)
                 prompt = run.call_args.kwargs["input"]
                 self.assertIn(instructions, prompt)
-                header, delimiter, _ = prompt.partition("Instruções:")
-                self.assertTrue(delimiter, "prompt deve separar cabeçalho de instruções recebidas")
+                header, delimiter, _ = prompt.partition("Instructions:")
+                self.assertTrue(delimiter, "prompt must separate header from received instructions")
                 scope_lines = [line for line in header.splitlines() if line.startswith("WORKER_SCOPE=")]
                 self.assertEqual(len(scope_lines), 1)
                 scope = json.loads(scope_lines[0].removeprefix("WORKER_SCOPE="))
