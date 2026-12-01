@@ -1,4 +1,4 @@
-# Ordem de custo configurada pelo usuário; não representa preços verificados.
+# User-configured cost order; does not represent verified prices.
 cost_order = ["gpt-6-luna", "gpt-6.1-sol", "gpt-6-astra"]
 
 [complexity_profiles]

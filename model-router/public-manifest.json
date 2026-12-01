@@ -19,21 +19,25 @@
     "scripts/router_telemetry.py",
     "scripts/statusbar_install.py",
     "scripts/codex_status.py",
+    "scripts/runtime_status.py",
     "scripts/usage_dashboard.py",
     "assets/usage.html",
     "references/integration.md",
     "references/workflow.md",
-    "references/workflow.json"
+    "references/workflow.json",
+    "scripts/localization.py"
   ],
   "statusbar": [
     "LICENSE",
     "scripts/codex_status.py",
+    "scripts/runtime_status.py",
     "scripts/telemetry.py",
     "scripts/telemetry_core.py",
     "scripts/telemetry_records.py",
     "scripts/telemetry_settings.py",
     "scripts/strategy_contract.py",
     "scripts/usage_dashboard.py",
-    "assets/usage.html"
+    "assets/usage.html",
+    "scripts/localization.py"
   ]
 }

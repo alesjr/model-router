@@ -629,6 +629,25 @@ class TelemetryTests(unittest.TestCase):
         stale = telemetry.status(stale_after=1, now=datetime(2026, 10, 26, 10, 3, tzinfo=timezone.utc))["agents"][0]
         self.assertEqual(stale["status"], "stale")
 
+    def test_completed_and_failed_historical_states_remain_terminal_after_stale_threshold(self):
+        write_rollout(
+            self.source / "completed.jsonl", "done", "s-done", self.project,
+            [{"type": "event_msg", "timestamp": "2026-10-26T10:00:00Z",
+              "payload": {"type": "task_complete", "turn_id": "turn-done"}}],
+        )
+        write_rollout(
+            self.source / "failed.jsonl", "failed", "s-failed", self.project,
+            [{"type": "event_msg", "timestamp": "2026-10-26T10:00:00Z",
+              "payload": {"type": "turn_aborted", "turn_id": "turn-failed"}}],
+        )
+        telemetry = self.addCleanupCollector(self.collector())
+        telemetry.sync()
+
+        statuses = {agent["thread_id"]: agent["status"] for agent in telemetry.status(
+            stale_after=1, now=datetime(2026, 10, 26, 10, 3, tzinfo=timezone.utc)
+        )["agents"]}
+        self.assertEqual(statuses, {"done": "completed", "failed": "failed"})
+
     def test_session_filter_only_filters_query_and_does_not_delete_other_sessions(self):
         for index, key in enumerate(("a", "b")):
             write_rollout(self.source / f"{key}.jsonl", key, f"s-{key}", self.project,

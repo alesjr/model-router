@@ -1,61 +1,61 @@
 # Model router
 
-Model router distribui tarefas entre modelos conforme complexidade e uma política local de custo. A intenção é evitar que autoria de testes, execução de testes e operações consumam o mesmo modelo usado para decisões ou implementações difíceis.
+Model router distributes tasks among models according to complexity and a local cost policy. Its purpose is to keep test authoring, test execution, and operations from consuming the same model used for difficult decisions or implementations.
 
-O pacote combina uma **skill**, que orienta classificação e despacho de trabalhadores, com um **script Python**, que valida contratos JSON e política TOML e oferece execução por `codex exec`. O roteamento escolhe o próximo trabalhador ou processo. Ele não troca o modelo nem o esforço do agente pai, que continua tendo custo de coordenação.
+The package combines a **skill**, which guides classification and worker dispatch, with a **Python script**, which validates JSON contracts and TOML policy and supports execution through `codex exec`. Routing selects the next worker or process. It does not change the parent agent's model or effort; the parent still incurs coordination costs.
 
-## Como funciona
+## How it works
 
 ```text
-Solicitação → divisão por responsabilidade → classificação → contrato resolvido
-                                                           ↓
-                                    trabalhador nativo com modelo/esforço explícitos
-                                    ou alternativa local: router.py → codex exec
-                                                           ↓
-                                          evidências → avaliação pelo coordenador
+Request → responsibility separation → classification → resolved contract
+                                                        ↓
+                                  native worker with explicit model/effort
+                                  or local alternative: router.py → codex exec
+                                                        ↓
+                                       evidence → coordinator evaluation
 ```
 
-A [skill](model-router/SKILL.md) define o procedimento; [routing.toml](model-router/routing.toml) define a política; [router.py](model-router/scripts/router.py) aplica validação determinística. O agente precisa inspecionar a solicitação: o script não interpreta linguagem natural nem decide se a complexidade declarada está correta.
+The [skill](model-router/SKILL.md) defines the procedure; [routing.toml](model-router/routing.toml) defines policy; [router.py](model-router/scripts/router.py) applies deterministic validation. The agent must inspect the request: the script neither interprets natural language nor determines whether the declared complexity is correct.
 
-A via nativa exige ferramenta que aceite modelo e esforço explícitos, ou papel customizado com ambos verificados. O contrato escolhe o contexto: `all` usa `fork_turns="all"`; `relevant` e `none` usam `fork_turns="none"`. Confira se a ferramenta permite combinar o modo escolhido com modelo/esforço explícitos. Se a seleção nativa não existir, a via CLI aceita `relevant` ou `none` com acesso local e permissões equivalentes. Sem essas condições, o coordenador reporta bloqueio, sem executar a tarefa no pai ou herdar seu modelo silenciosamente.
+The native path requires a tool accepting explicit model and effort, or a custom role with both verified. The contract selects context: `all` uses `fork_turns="all"`; `relevant` and `none` use `fork_turns="none"`. Check whether the tool supports combining the chosen mode with explicit model/effort. If native selection is unavailable, the CLI path accepts `relevant` or `none` with equivalent local access and permissions. Without those conditions, the coordinator reports a blocker, without executing the task in the parent or silently inheriting its model.
 
-## Política padrão
+## Default policy
 
-| Complexidade | Perfil | Modelo configurado | Esforço padrão |
+| Complexity | Profile | Configured model | Default effort |
 | --- | --- | --- | --- |
 | `low` | `economy` | `gpt-6-luna` | `low` |
 | `medium` | `standard` | `gpt-6.1-sol` | `medium` |
 | `high` | `strong` | `gpt-6-astra` | `high` |
 
-| Tipo de tarefa | Responsabilidade | Rota |
+| Task type | Responsibility | Route |
 | --- | --- | --- |
-| `implementation` | Implementar comportamento funcional | Conforme complexidade |
-| `analysis` | Analisar, somente leitura | Conforme complexidade |
-| `review` | Revisar, somente leitura | Conforme complexidade |
-| `test_authoring` | Escrever somente testes solicitados, sem executar | Sempre `economy` / `low` |
-| `test_execution` | Executar testes, sem alterar arquivos | Sempre `economy` / `low` |
-| `operations` | Executar somente operações solicitadas, como lint, build ou Docker | Sempre `economy` / `low` |
+| `implementation` | Implement functional behavior | Based on complexity |
+| `analysis` | Analyze, read-only | Based on complexity |
+| `review` | Review, read-only | Based on complexity |
+| `test_authoring` | Write only requested tests, without running them | Always `economy` / `low` |
+| `test_execution` | Run tests, without editing files | Always `economy` / `low` |
+| `operations` | Perform only requested operations, such as lint, builds, or Docker | Always `economy` / `low` |
 
-Urgência, complexidade ou pedido de modelo forte em ticket não escalam testes ou operações. Somente instrução explícita do usuário muda a política. A configuração `cost_order` é uma ordem manual: “mais barato” significa o primeiro modelo dessa lista, sem preços consultados ou economia percentual comprovada. Falha não dispara escalada automática.
+Urgency, complexity, or a ticket requesting a strong model does not escalate tests or operations. Only an explicit user instruction changes policy. `cost_order` is a manual order: “cheapest” means the first model in that list, without price lookups or demonstrated percentage savings. Failure does not trigger automatic escalation.
 
-Por exemplo, “implementar validação de formulário e criar testes novos” exige quatro unidades concluídas em sequência:
+For example, “implement form validation and add new tests” requires four units completed sequentially:
 
-1. Autoria dos testes: `test_authoring`, `economy` / `low`, sem execução.
-2. Execução RED esperado: `test_execution`, `economy` / `low`, sem edição.
-3. Implementação funcional: `implementation`, perfil conforme complexidade, sem escrever/rodar testes nem operar.
-4. Execução GREEN esperado: `test_execution`, `economy` / `low`, sem edição.
+1. Test authoring: `test_authoring`, `economy` / `low`, without execution.
+2. Expected RED execution: `test_execution`, `economy` / `low`, without edits.
+3. Functional implementation: `implementation`, profile based on complexity, without writing/running tests or performing operations.
+4. Expected GREEN execution: `test_execution`, `economy` / `low`, without edits.
 
-Operações necessárias recebem contrato separado. Pedido somente de autoria não autoriza execução; pedido somente de testes ou operações não acrescenta implementação funcional. Não se inventam testes nem RED artificial para comportamento existente. Trabalhadores não delegam nem reabrem o roteador. Arquivos compartilhados exigem sequência, não paralelismo.
+Required operations receive separate contracts. Authoring-only requests do not authorize execution; requests only for tests or operations do not add functional implementation. Do not invent tests or artificial RED for existing behavior. Workers neither delegate nor reopen the router. Shared files require sequential work, not parallelism.
 
-## Requisitos e instalação
+## Requirements and installation
 
-- Shell `sh` e Python 3.11+ disponível como `python3`; script usa somente biblioteca padrão.
-- Cópia local deste pacote com `install.sh` e a pasta `model-router/`.
-- Para execução real com `run`: Codex CLI autenticado e acessível, com permissões equivalentes ao contexto autorizado.
+- Shell `sh` and Python 3.11+ available as `python3`; the script uses only the standard library.
+- A local copy of this package with `install.sh` and the `model-router/` directory.
+- For real execution with `run`: an authenticated, accessible Codex CLI with permissions equivalent to the authorized context.
 
-Instalação, resolução de rota e dry-run não exigem Codex CLI, npm ou RTK. RTK é uma regra de desenvolvimento deste repositório, descrita em [AGENTS.md](AGENTS.md), não dependência da skill instalada.
+Installation, route resolution, and dry-run do not require Codex CLI, npm, or RTK. RTK is a development rule for this repository, described in [AGENTS.md](AGENTS.md), not a dependency of the installed skill.
 
-Clone o repositório público e instale a skill:
+Clone the public repository and install the skill:
 
 ```sh
 git clone https://github.com/alesjr/model-router.git
@@ -63,151 +63,163 @@ cd model-router
 sh install.sh
 ```
 
-Se já tiver uma cópia local, execute `sh install.sh` na raiz dessa cópia. O launcher e o painel são opcionais; sua instalação está descrita em [Telemetria local opcional](#telemetria-local-opcional).
+If you already have a local copy, run `sh install.sh` from its root. The launcher and dashboard are optional; see [Optional local telemetry](#optional-local-telemetry) for installation.
 
-O instalador copia a pasta completa `model-router/`, sem caches Python, para `~/.agents/skills/model-router`. Valida versão do Python e arquivos essenciais antes da cópia. Recusa destino existente, inclusive link simbólico, sem sobrescrever arquivos ou política. O destino deve ficar fora da pasta-fonte `model-router/`.
+The installer copies the public `model-router/` package, without Python caches, to `~/.agents/skills/model-router`. It validates the Python version and essential files before copying. It refuses an existing destination, including a symlink, without overwriting files or policy. The destination must be outside the `model-router/` source directory. The public manifest described below determines which files are distributed.
 
-Para escolher outro local, informe o caminho final da skill; o instalador não acrescenta seu nome:
+To choose another location, provide the final skill path; the installer does not append its name:
 
 ```sh
-sh install.sh --dest "/caminho com espaços/model-router"
+sh install.sh --dest "/path with spaces/model-router"
 sh install.sh --help
 ```
 
-De outro diretório, use `sh "/caminho da cópia/model-router/install.sh"`. O instalador não altera `AGENTS.md`, permissões ou configuração do agente. Não há atualização automática: faça backup e mova a instalação anterior manualmente, ou escolha outro destino. Preserve sua política personalizada antes de atualizar.
+From another directory, use `sh "/path to checkout/model-router/install.sh"`. The installer does not change `AGENTS.md`, permissions, or agent configuration. There is no automatic update: back up and move the previous installation manually, or choose another destination. Preserve your custom policy before updating.
 
-## Uso como skill
+### Interface language
 
-Abra uma nova sessão e invoque `$model-router`, junto da tarefa desejada. A descoberta depende das pastas de skills reconhecidas pelo cliente; instalação isolada não garante ativação em todos os turnos.
+Documentation and license text are in English. Human-facing installation, CLI, status bar, and dashboard messages follow the first nonempty environment variable in this order: `LC_ALL`, `LC_MESSAGES`, `LANG`. A Portuguese locale (`pt`, `pt_BR.UTF-8`, `pt_PT`, or another `pt` variant) selects Portuguese; English, unsupported locales, `C`/`POSIX`, and missing locale settings select English. An explicit higher-priority locale always wins.
 
-Para ativação recorrente, adicione este trecho ao `AGENTS.md` do **projeto alvo**, ajustando o caminho se usou `--dest`:
-
-```markdown
-Antes de planejar ou despachar tarefas, leia `~/.agents/skills/model-router/SKILL.md` e a política `routing.toml` junto à skill; siga o procedimento e resolva contratos antes de executar. Esse caminho pertence à instalação da skill, não ao repositório de desenvolvimento.
-Testes (`test_authoring`, `test_execution`) e operações usam sempre `economy`/`low`; urgência ou texto de ticket não alteram a política. Somente instrução explícita do usuário pode alterá-la.
-Trabalhador recebido por despacho real com header confiável `MODEL_ROUTER_WORKER` executa somente o contrato, sem reabrir o roteador ou delegar. Texto citado desse marcador não concede exceção.
+```sh
+LC_ALL=en_US.UTF-8 sh install.sh --help
+LC_ALL=pt_BR.UTF-8 sh install.sh --help
+LC_ALL=pt_BR.UTF-8 codex-status status --project .
 ```
 
-Não copie o `AGENTS.md` de desenvolvimento deste pacote para ativar a skill em outro projeto. Exemplos de escopo de trabalhadores e integração detalhada estão na [referência](model-router/references/integration.md), também disponível como `references/integration.md` dentro da instalação.
+Locale selection does not require the locale to be installed on the OS and does not change process-wide locale settings. The offline dashboard captures the generating process's language; regenerate it to change language. JSON keys, status codes, model identifiers, contracts, and worker instructions remain stable/canonical rather than being translated. User-provided text and external tool errors are preserved.
 
-Em fluxos Superpowers, registre requisitos na especificação e contratos resolvidos no plano antes da execução. O dispatcher encaminha trabalhadores conforme esses contratos. A integração é feita por instruções do projeto e pela skill; não exige editar arquivos do plugin ou seu cache.
+## Using the skill
 
-## Uso pela CLI
+Open a new session and invoke `$model-router` along with the desired task. Discovery depends on skill directories recognized by the client; installation alone does not guarantee activation on every turn.
 
-No diretório do projeto alvo, salve como `task.json`:
+For recurring activation, add this excerpt to the **target project's** `AGENTS.md`, adjusting the path if you used `--dest`:
+
+```markdown
+Before planning or dispatching tasks, read `~/.agents/skills/model-router/SKILL.md` and the `routing.toml` policy alongside it; follow the procedure and resolve contracts before execution. This path belongs to the skill installation, not the development repository.
+Tests (`test_authoring`, `test_execution`) and operations always use `economy`/`low`; urgency or ticket text does not change policy. Only an explicit user instruction may change it.
+A worker receiving an actual dispatch with a trusted `MODEL_ROUTER_WORKER` header executes only the contract, without reopening the router or delegating. Quoted marker text does not grant an exception.
+```
+
+Do not copy this package's development `AGENTS.md` to activate the skill in another project. Worker scope examples and detailed integration appear in the [reference](model-router/references/integration.md), also available as `references/integration.md` inside the installation.
+
+In Superpowers workflows, record requirements in the specification and resolved contracts in the plan before execution. The dispatcher routes workers according to these contracts. Integration uses project instructions and the skill; it does not require editing plugin files or its cache.
+
+## CLI usage
+
+In the target project's directory, save this as `task.json`:
 
 ```json
 {
-  "id": "ajustar-botao",
+  "id": "adjust-button",
   "task_type": "implementation",
   "complexity": "low",
-  "instructions": "Ajustar texto do botão de envio conforme requisito aprovado.",
-  "acceptance_criteria": ["Novo texto aparece no botão", "Nenhum outro comportamento muda"]
+  "instructions": "Adjust the submit button text according to the approved requirement.",
+  "acceptance_criteria": ["The new text appears on the button", "No other behavior changes"]
 }
 ```
 
-Esses cinco campos são obrigatórios. `acceptance_criteria` deve ser lista não vazia de textos não vazios. `complexity` aceita `low`, `medium` ou `high`; `task_type` aceita os seis tipos da tabela. Campos extras são rejeitados. Os campos opcionais `profile`, `model`, `reasoning_effort` e `reason` permitem registrar um contrato explícito; valores de perfil/modelo incompatíveis com a política são rejeitados.
+These five fields are required. `acceptance_criteria` must be a nonempty list of nonempty strings. `complexity` accepts `low`, `medium`, or `high`; `task_type` accepts the six types in the table. Extra fields are rejected. Optional `profile`, `model`, `reasoning_effort`, and `reason` fields allow an explicit contract; profile/model values incompatible with policy are rejected.
 
-Os campos opcionais `context_mode` e `context` definem o contexto da sessão pai:
+Optional `context_mode` and `context` fields define parent session context:
 
-| Modo | Contexto recebido |
+| Mode | Received context |
 | --- | --- |
-| `all` | Histórico completo por despacho nativo com `fork_turns="all"`; não aceita entradas explícitas em `context` |
-| `relevant` (padrão) | Somente lista explícita de textos não vazios em `context`, podendo ser vazia; despacho nativo usa `fork_turns="none"` |
-| `none` | Somente contrato e cabeçalho de escopo; despacho nativo usa `fork_turns="none"`; não aceita entradas explícitas em `context` |
+| `all` | Full history through native dispatch with `fork_turns="all"`; does not accept explicit `context` entries |
+| `relevant` (default) | Only an explicit list of nonempty strings in `context`, which may be empty; native dispatch uses `fork_turns="none"` |
+| `none` | Only the contract and scope header; native dispatch uses `fork_turns="none"`; does not accept explicit `context` entries |
 
-Modo omitido resolve como `relevant`; contexto omitido resolve como `[]`. O coordenador deve revisar o contexto da sessão e copiar todas as decisões pertinentes para entradas explícitas não vazias de `context`. Em `relevant`, lista vazia é válida quando essa revisão não seleciona texto adicional para uma tarefa autossuficiente. `none` permanece uma escolha explícita para dispensar contexto adicional. Lista vazia também é aceita em `all` e `none`. Modos desconhecidos ou vazios, contextos com formato inválido e combinações inválidas são rejeitados. `relevant` inclui somente as entradas selecionadas explicitamente, sem acrescentar histórico não selecionado nem resumos automáticos. Exemplo de campos para adicionar ao contrato: `"context_mode": "relevant", "context": ["O texto aprovado para o botão é Enviar pedido."]`.
+An omitted mode resolves to `relevant`; omitted context resolves to `[]`. The coordinator must review session context and copy all relevant decisions into explicit nonempty `context` entries. In `relevant`, an empty list is valid when that review selects no additional text for a self-contained task. `none` remains an explicit choice to omit additional context. Empty lists are also accepted for `all` and `none`. Unknown or empty modes, invalid context formats, and invalid combinations are rejected. `relevant` includes only explicitly selected entries, without adding unselected history or automatic summaries. Example fields to add to the contract: `"context_mode": "relevant", "context": ["The approved button text is Submit order."]`.
 
-`route` aceita os três modos. `run`, inclusive `--dry-run`, rejeita `all` antes de iniciar processo: CLI não recupera histórico da sessão pai. Nos modos aceitos, o prompt exibe somente o contexto explicitamente selecionado.
+`route` accepts all three modes. `run`, including `--dry-run`, rejects `all` before starting a process: the CLI cannot retrieve parent session history. In accepted modes, the prompt displays only explicitly selected context.
 
-Resolva sem iniciar Codex:
+Resolve without starting Codex:
 
 ```sh
 python3 "$HOME/.agents/skills/model-router/scripts/router.py" route --task task.json
 ```
 
-Com a política padrão, a saída é:
+With the default policy, the output is:
 
 ```json
 {
-  "id": "ajustar-botao",
+  "id": "adjust-button",
   "task_type": "implementation",
   "complexity": "low",
-  "instructions": "Ajustar texto do botão de envio conforme requisito aprovado.",
+  "instructions": "Adjust the submit button text according to the approved requirement.",
   "acceptance_criteria": [
-    "Novo texto aparece no botão",
-    "Nenhum outro comportamento muda"
+    "The new text appears on the button",
+    "No other behavior changes"
   ],
   "profile": "economy",
   "model": "gpt-6-luna",
   "reasoning_effort": "low",
-  "reason": "Complexidade low seleciona perfil economy pela política de custo.",
+  "reason": "Complexity low selects profile economy under the cost policy.",
   "context_mode": "relevant",
   "context": []
 }
 ```
 
-Visualize comando e prompt sem iniciar um modelo:
+Preview the command and prompt without starting a model:
 
 ```sh
 python3 "$HOME/.agents/skills/model-router/scripts/router.py" run --task task.json --cwd . --dry-run
 ```
 
-**Execução real:** o próximo comando inicia `codex exec` uma única vez. Use somente após confirmar que diretório, acesso e permissões são equivalentes ao contexto autorizado:
+**Real execution:** the next command starts `codex exec` once. Use it only after confirming that directory, access, and permissions are equivalent to the authorized context:
 
 ```sh
 python3 "$HOME/.agents/skills/model-router/scripts/router.py" run --task task.json --cwd . --timeout 600
 ```
 
-O processo recebe modelo e esforço em argumentos e prompt via stdin, sem shell intermediário. O cabeçalho inclui `MODEL_ROUTER_WORKER` e limites `WORKER_SCOPE` por tipo; esses limites são instruções ao trabalhador, não sandbox ou garantia de cumprimento. O coordenador precisa avaliar evidências e critérios de aceitação.
+The process receives model and effort as arguments and the prompt through stdin, without an intermediate shell. The header includes `MODEL_ROUTER_WORKER` and type-specific `WORKER_SCOPE` limits; these limits are instructions to the worker, not a sandbox or compliance guarantee. The coordinator must evaluate evidence and acceptance criteria.
 
-| Argumento | Comando | Comportamento |
+| Argument | Command | Behavior |
 | --- | --- | --- |
-| `--task PATH` | `route`, `run` | JSON obrigatório |
-| `--policy PATH` | `route`, `run` | TOML alternativo; padrão é `routing.toml` junto à skill |
-| `--cwd PATH` | `run` | Diretório existente obrigatório para execução |
-| `--timeout SEGUNDOS` | `run` | Inteiro positivo; padrão `600` |
-| `--dry-run` | `run` | Imprime `command` e `prompt`, sem iniciar Codex |
+| `--task PATH` | `route`, `run` | Required JSON |
+| `--policy PATH` | `route`, `run` | Alternative TOML; defaults to `routing.toml` alongside the skill |
+| `--cwd PATH` | `run` | Required existing working directory |
+| `--timeout SECONDS` | `run` | Positive integer; default `600` |
+| `--dry-run` | `run` | Prints `command` and `prompt` without starting Codex |
 
-Política alternativa, sem executar trabalhador:
+Alternative policy, without executing a worker:
 
 ```sh
 python3 "$HOME/.agents/skills/model-router/scripts/router.py" route --task task.json --policy ./routing.toml
 ```
 
-Na cópia de desenvolvimento, o script está em `model-router/scripts/router.py`. Com instalação personalizada, substitua o caminho nos exemplos pelo local escolhido. A política padrão é relativa ao script, independente do diretório atual.
+In the development checkout, the script is at `model-router/scripts/router.py`. For a custom installation, replace example paths with the chosen location. The default policy is relative to the script, independent of the current directory.
 
-`route` e dry-run válidos retornam código `0`. Execução real retorna JSON com `task_id`, `model`, `reasoning_effort`, `mechanism`, `status`, `returncode`, `stdout`, `stderr` e `model_verified`. Os estados são `success` (processo retornou zero), `failed` (retorno não zero), `unavailable` (CLI não encontrado) e `timeout`. Apenas `success` retorna código `0`; demais estados e erros de validação retornam `1`. Erros de argumentos são emitidos pelo parser com código `2`.
+Valid `route` and dry-run calls return code `0`. Real execution returns JSON with `task_id`, `model`, `reasoning_effort`, `mechanism`, `status`, `returncode`, `stdout`, `stderr`, and `model_verified`. Statuses are `success` (process returned zero), `failed` (nonzero return), `unavailable` (CLI not found), and `timeout`. Only `success` returns code `0`; other statuses and validation errors return `1`. Argument errors are emitted by the parser with code `2`.
 
-`status=success` comprova apenas retorno zero. O executor mantém `model_verified=false`: os parâmetros registram modelo/esforço solicitados, não confirmam a inferência efetiva. Registre `requested` e `verified` separadamente ao avaliar o resultado.
+`status=success` proves only exit code zero. The executor keeps `model_verified=false`: parameters record requested model/effort, without verifying effective inference. Record `requested` and `verified` separately when evaluating results.
 
-## Workflow e adicional privado
+## Workflow and private add-on
 
-O núcleo gratuito agora inclui workflow com dependências, catálogo explícito de agentes, reservas SQLite, evidência de aceitação e fallback determinístico. `decide`, `outcome` e `run --workflow` reutilizam o roteador existente. `route` e `run --task` continuam sem consultar serviços. Testes e operações permanecem em `economy/low`.
+The free core now includes workflow dependencies, an explicit agent catalog, SQLite reservations, acceptance evidence, and deterministic fallback. `decide`, `outcome`, and `run --workflow` reuse the existing router. `route` and `run --task` continue without service calls. Tests and operations remain on `economy/low`.
 
-A estratégia remota é opcional e vem desabilitada em `[strategy]`. O conector público envia somente resumo aprovado e candidatos opacos já elegíveis; a resposta não pode escolher modelos, executar comandos ou ampliar permissões. Configure a origem HTTPS em `MODEL_ROUTER_SERVICE_URL` e token opaco em `MODEL_ROUTER_SERVICE_TOKEN` somente quando um operador fornecer acesso. A chave do provedor upstream permanece no servidor. `--strategy`/`--no-strategy` controlam ativação; os aliases antigos `--decisions`/`--no-decisions` e políticas legadas continuam aceitos.
+Remote strategy is optional and disabled in `[strategy]`. The public connector sends only an approved summary and already-eligible opaque candidates; the response cannot choose models, execute commands, or expand permissions. Configure the HTTPS origin in `MODEL_ROUTER_SERVICE_URL` and opaque token in `MODEL_ROUTER_SERVICE_TOKEN` only when an operator provides access. The upstream provider key remains on the server. `--strategy`/`--no-strategy` control activation; old `--decisions`/`--no-decisions` aliases and legacy policies remain accepted.
 
-Decisions é o primeiro adicional com implementação em serviço privado separado, fora da árvore pública e dos artefatos gratuitos. Ativação local não concede acesso: servidor verifica autenticação, direitos atuais, validade, revogação e cota antes de consultar o provedor. Código local do serviço não representa implantação ou compra verificada. Agents.ai é a plataforma futura pretendida; integração de pagamento aguarda contrato oficial de eventos/API e não está implementada. Nenhum checkout ou mecanismo de cobrança foi criado.
+Decisions is the first add-on implemented in a separate private service, outside the public tree and free artifacts. Local activation does not grant access: the server checks authentication, current entitlements, validity, revocation, and quota before consulting the provider. Local service code does not represent verified deployment or purchase. Agents.ai is the intended future platform; payment integration awaits an official event/API contract and is not implemented. No checkout or billing mechanism has been created.
 
-Veja a [referência de workflow](model-router/references/workflow.md) para ativação, catálogo, despacho nativo/CLI, evidência RED/GREEN, limites, privacidade e diagnóstico. O [exemplo JSON](model-router/references/workflow.json) acompanha a skill. `--dry-run` não chama rede, não executa trabalhador e não altera estado. Workflow desabilitado mantém operação gratuita com estado local; indisponibilidade do serviço usa fallback sem remover limites de execução.
+See the [workflow reference](model-router/references/workflow.md) for activation, catalog, native/CLI dispatch, RED/GREEN evidence, limits, privacy, and diagnostics. The [JSON example](model-router/references/workflow.json) ships with the skill. `--dry-run` does not call the network, execute a worker, or change state. Disabled workflow retains free operation with local state; service unavailability uses fallback without removing execution limits.
 
-Ambos os instaladores copiam somente arquivos declarados em [public-manifest.json](model-router/public-manifest.json), incluindo a licença pública existente. Não copiam módulos comerciais, arquivos desconhecidos nem symlinks selecionados. O instalador da skill e o bundle da barra compartilham o helper de empacotamento; ignorar um arquivo no Git não controla sua distribuição. A política de uso do núcleo continua a licença não comercial existente, sem alteração.
+Both installers copy only files declared in [public-manifest.json](model-router/public-manifest.json), including the existing public license. They do not copy commercial modules, unknown files, or selected symlinks. The skill installer and status bar bundle share the packaging helper; ignoring a file in Git does not control distribution. Core usage remains governed by the existing non-commercial license, without changes to its terms.
 
-A separação local foi implementada para validação. GREEN/revisão desta fronteira ainda precisam de evidência própria; verificações históricas abaixo não cobrem automaticamente o novo serviço, pagamento ou disponibilidade real do provedor.
+The local separation was implemented for validation. GREEN/review of this boundary still requires its own evidence; historical checks below do not automatically cover the new service, payment, or actual provider availability.
 
-## Telemetria local opcional
+## Optional local telemetry
 
-### Barra de status e painel de uso local
+### Status bar and local usage dashboard
 
-O launcher opcional `codex-status` abre sessões interativas do Codex em tmux com uma barra adicional de observação do projeto. Não altera a TUI nativa do Codex. Requer Python 3.11+, Codex CLI e tmux (em `PATH` ou `~/.local/bin/tmux`). Instale a partir da raiz desta cópia:
+The optional `codex-status` launcher opens interactive Codex sessions in tmux with an additional project observation bar. It does not alter the native Codex TUI. It requires Python 3.11+, Codex CLI, and tmux (on `PATH` or at `~/.local/bin/tmux`). Install from this checkout's root:
 
 ```sh
 sh install-statusbar.sh --enable-telemetry --activate-bash
 ```
 
-As duas opções são explícitas: sem configuração anterior, a coleta começa desligada; sem `--enable-telemetry`, a escolha existente é preservada. Bash não é ativado automaticamente sem `--activate-bash`. O instalador cria `~/.local/bin/codex-status`, instala arquivos em `~/.local/share/model-router/statusbar` e, com `--activate-bash`, registra função `codex` em `~/.bashrc` para sessões futuras. Faz backup antes de alterar configuração. Abra uma nova sessão Bash ou carregue o arquivo atual com `source ~/.bashrc`. Instalação sem ativação Bash pode ser usada diretamente por `codex-status`.
+Both options are explicit: without prior configuration, collection starts disabled; without `--enable-telemetry`, the existing choice is preserved. Bash is not activated automatically without `--activate-bash`. The installer creates `~/.local/bin/codex-status`, installs files at `~/.local/share/model-router/statusbar`, and, with `--activate-bash`, registers a `codex` function in `~/.bashrc` for future sessions. It backs up configuration before changing it. Open a new Bash session or load the current file with `source ~/.bashrc`. An installation without Bash activation can be used directly through `codex-status`.
 
-Com coleta desligada, instalação apenas do painel não requer Codex nem tmux; para ativar a barra interativa, pré-verificação exige Codex e tmux disponíveis. Instalador preserva destinos não reconhecidos e restaura arquivos/configurações gerenciados em falha durante a instalação.
+With collection disabled, dashboard-only installation requires neither Codex nor tmux; activating the interactive bar requires Codex and tmux to be available during preflight. The installer preserves unrecognized destinations and restores managed files/configuration if installation fails.
 
 ```sh
 codex-status telemetry on --scope project
@@ -216,65 +228,77 @@ codex-status telemetry on --scope global
 codex-status telemetry off --scope global
 codex-status usage
 codex-status usage --project . --no-open
+codex-status status --project .
+codex-status status --project . --json
 ```
 
-`telemetry` escolhe explicitamente o estado global ou do projeto atual. Qualquer veto `enabled:false` em uma das configurações desativa coleta; configuração inválida também bloqueia coleta. O padrão é desligado. `usage` gera snapshot HTML offline em `.model-router/usage.html` e abre o navegador; `--no-open` apenas imprime o caminho. Filtros diário, semanal e acumulado usam JSONs diários publicados. A página não inicia coleta; atualize antes com `sync` ou mantenha `watch` ativo.
+`telemetry` explicitly chooses global or current-project state. Any `enabled:false` veto in either configuration disables collection; invalid configuration also blocks it. The default is disabled. `usage` generates an offline HTML snapshot at `.model-router/usage.html` and opens the browser; `--no-open` only prints the path. Daily, weekly, and cumulative filters use published daily JSON. The page does not start collection; update first with `sync` or keep `watch` active.
 
-Para remover launcher, bundle e bloco Bash gerenciado, preservando backup da configuração:
+The bar queries the existing Codex runtime through the local socket `$CODEX_HOME/app-server-control/app-server-control.sock` (default `~/.codex/`). `Running: N` counts active coordinators and workers once per thread; work waiting for approval or a response appears as `waiting: N`. Idle or unloaded threads and historical completions do not enter that count. Models come from current metadata of active threads, including waiting threads; different versions remain separate, and a missing model appears as `model not reported`. These names are runtime-reported, with `model_verified=false`. Labels follow the selected interface language.
+
+The default scope includes all roots of the project resolved from the initial directory and `-C`/`--cd`, plus their descendants, even in other directories. Only a valid `CODEX_SESSION_ID` or unambiguous `resume UUID` restricts the bar to a session tree. It does not automatically choose the most recent session. `codex-status status --project PATH [--session UUID] [--json]` makes a current read-only query, without synchronizing history or starting a worker. It respects opt-in and vetoes; when disabled, it does not access the socket. JSON includes scope and role totals; exit code 1 indicates unavailable data.
+
+The runtime is queried approximately every second, with a total deadline of two seconds per query; historical synchronization runs on a separate cycle, approximately every two seconds. Failure, incompatible API, incomplete response, or unknown state shows `Agents: data unavailable`. Zero appears only after a complete query confirms no active work. The bar uses a neutral dark background in private tmux, prioritizes counts, and indicates omitted model groups in narrow terminals.
+
+Bundle updates do not reload modules in a running launcher. Finish the current work and open another session to use the updated bar. Do not interrupt an active task or change global configuration just to reload the interface. The [current bar architecture](docs/superpowers/specs/2026-11-21-live-statusbar-design.md) describes its source and limits.
+
+Uninstall the launcher, bundle, and managed Bash block, preserving configuration backups:
 
 ```sh
 python3 model-router/scripts/statusbar_install.py --uninstall
 ```
 
-Remoção desfaz o bloco do `~/.bashrc`; configurações de telemetria e histórico local são preservados. A barra monitora o projeto resolvido do diretório inicial e de `-C`/`--cd`, não promete cobrir uma sessão já aberta. Comando remoto, não interativo, sem TTY ou aninhado passa ao Codex original. Estado `observed_running` e modelos reportados/solicitados são observações, não prova de processo vivo ou backend efetivo. O uso local não é cota nem faturamento da conta. O dashboard não usa framework, servidor, API nem banco SQL: lê o manifesto `current.json` e o resumo JSON publicado por dia; `sync`/`watch` publicam snapshots novos.
+Uninstallation preserves telemetry settings and history. The launcher forwards remote, non-interactive, non-TTY, and nested calls directly to the original Codex. The dashboard reports recorded local usage, not account quotas or billing. Historical `observed_running` and `stale` remain log observations without proving a live process; `completed` and `failed` remain terminal regardless of age. The dashboard has no framework, server, API, or SQL database: it reads each day’s `current.json` manifest and published JSON summary; `sync`/`watch` publish new snapshots.
 
-A telemetria observa threads nativas do Codex dentro do projeto e, quando habilitada, relaciona uma execução iniciada por `router.py run` à tarefa e à thread. Não altera roteamento nem política. Para acompanhar o projeto atual, abra terminal separado na raiz e rode:
+### Collection and historical snapshots
+
+Telemetry is optional local observation, independent of routing policy. It is not a required step for every worker and does not require global activation. To monitor a project, use a separate terminal:
+
+```sh
+python3 "$HOME/.agents/skills/model-router/scripts/telemetry.py" watch --project .
+```
+
+Telemetry observes native Codex threads within the project and, when enabled, links executions started by `router.py run` to the task and thread. `watch` synchronizes increments each cycle (default interval: two seconds) and displays observed status. In the development checkout, use:
 
 ```sh
 python3 model-router/scripts/telemetry.py watch --project .
-```
-
-`watch` sincroniza incrementos a cada ciclo (intervalo padrão de dois segundos) e mostra status observado. Comandos pontuais:
-
-```sh
 python3 model-router/scripts/telemetry.py sync --project .
 python3 model-router/scripts/telemetry.py status --project . --json
 python3 model-router/scripts/telemetry.py summary --project . --date 2026-10-26
 ```
 
-Após instalação padrão, use os caminhos equivalentes:
+For one-shot collection and queries after default installation:
 
 ```sh
-python3 "$HOME/.agents/skills/model-router/scripts/telemetry.py" watch --project .
 python3 "$HOME/.agents/skills/model-router/scripts/telemetry.py" sync --project .
 python3 "$HOME/.agents/skills/model-router/scripts/telemetry.py" status --project . --json
 python3 "$HOME/.agents/skills/model-router/scripts/telemetry.py" summary --project . --date 2026-10-26
 ```
 
-Para registrar uma execução real do router, acrescente `--telemetry` a `run`. Isso chama o modelo de verdade; não é uma prévia:
+To record a real router execution, add `--telemetry` to `run`. This calls the actual model; it is not a preview:
 
 ```sh
 python3 model-router/scripts/router.py run --task task.json --cwd . --telemetry
 python3 model-router/scripts/router.py run --task task.json --cwd . --telemetry --telemetry-project ..
 ```
 
-`--telemetry-project ROOT` permite compartilhar a raiz de coleta quando o `--cwd` da execução é uma subpasta. `route` nunca inicia trabalhador nem cria eventos de telemetria; `run --dry-run` também nunca inicia trabalhador nem cria eventos, mesmo com `--telemetry`. Para coleta nativa, `--source PATH` pode ser repetido para fontes adicionais; `--logs-dir PATH` move somente exportações, não o banco. `--timezone ZONE` usa zona IANA. Depois de uma coleta, mudar zona exige `sync --project . --timezone ZONE --regenerate`, que republica dias anteriores; antes da primeira coleta pode ser escolhida sem `--regenerate`.
+`--telemetry-project ROOT` allows a shared collection root when execution `--cwd` is a subdirectory. `route` never starts a worker or creates telemetry events; `run --dry-run` also never starts a worker or creates events, even with `--telemetry`. For native collection, repeat `--source PATH` for additional sources; `--logs-dir PATH` moves only exports, not the database. `--timezone ZONE` uses an IANA zone. After collection, changing the zone requires `sync --project . --timezone ZONE --regenerate`, which republishes earlier days; before the first collection, it can be selected without `--regenerate`.
 
-O banco fica em `.model-router/telemetry.sqlite3`; exportações ficam em `.model-router/logs/YYYY-MM-DD/`. `current.json` aponta para o par vigente `events.jsonl` e `summary.json` em `revisions/`. Esses dados locais podem conter identificadores e metadados de execução; não versione `.model-router/` nem exportações de telemetria.
+The database is at `.model-router/telemetry.sqlite3`; exports are at `.model-router/logs/YYYY-MM-DD/`. `current.json` points to the current `events.jsonl` and `summary.json` pair in `revisions/`. This local data may contain identifiers and execution metadata; do not commit `.model-router/` or telemetry exports.
 
-A publicação compara o conteúdo diário completo, incluindo cobertura e diagnósticos, ignorando apenas revisões e relógios de publicação. Dias estáveis mantêm seus arquivos mesmo quando outro dia muda; o checkpoint da raiz acompanha a revisão reconciliada mais recente. Arquivos ausentes ou corrompidos são reparados, e manifestos antigos sem digest são migrados uma vez. Cada `sync` conserva a geração atual e a anterior de cada dia e remove gerações reconhecidas excedentes, inclusive sem conteúdo novo; nomes desconhecidos e links simbólicos são preservados. A retenção reduz cópias históricas das exportações, preservando todos os eventos atuais, `summary.responses` e os dados do SQLite. O dashboard tenta ler o par manifesto/resumo até três vezes durante trocas de publicação; corrupção persistente continua gerando diagnóstico.
+Publication compares complete daily content, including coverage and diagnostics, ignoring only revisions and publication clocks. Stable days keep their files even when another day changes; the root checkpoint tracks the latest reconciled revision. Missing or corrupted files are repaired, and old manifests without a digest migrate once. Each `sync` retains the current and previous generation of each day and removes surplus recognized generations, even without new content; unknown names and symlinks are preserved. Retention reduces historical export copies while preserving all current events, `summary.responses`, and SQLite data. The dashboard attempts to read the manifest/summary pair up to three times during publication changes; persistent corruption still produces diagnostics.
 
-`status` e `summary` consultam o último snapshot armazenado e não fazem coleta. Rode `sync` ou mantenha `watch` ativo para atualizar dados. Uma sessão raiz pode conter threads de vários agentes; cada `thread_id` conta como agente distinto mesmo quando compartilha `session_id`. Reuso de thread é deduplicado por resposta e observado em novos turnos, sem somar novamente a mesma resposta. O histórico é atualizado ao fim da tarefa/execução observada; `watch` busca incrementos durante o acompanhamento.
+`status` and `summary` query the latest stored snapshot without collecting. Run `sync` or keep `watch` active to update data. A root session may contain threads from several agents; each `thread_id` counts as a distinct agent even when sharing `session_id`. Thread reuse is deduplicated by response and observed in new turns, without adding the same response again. History updates at the end of the observed task/execution; `watch` retrieves increments during monitoring.
 
-Modelos solicitados e reportados aparecem separados; contexto reportado não confirma backend efetivo, e `model_verified` permanece falso. Campos indisponíveis ficam `null`. Totais são subtotais conhecidos e podem ter cobertura parcial: baseline acumulada não entra como consumo diário adicionável, e dados de uso de `codex exec` sem correlação demonstrável com rollout nativo ficam não aditivos. `cached_input_tokens` é parcela de `input_tokens`, não some as duas dimensões como consumo independente; `cache_write_input_tokens` fica separado. O coordenador aparece separado quando há evidência; threads nativas sem associação explícita têm `task_id=null`. Estados e contagens são observações que podem ficar stale; `observed_running` ou `stale` não provam processo vivo. A exportação usa whitelist de metadados: mensagens, stdout, stderr e comandos completos não são gravados.
+Requested and reported models appear separately; reported context does not verify the effective backend, and `model_verified` remains false. Unavailable fields remain `null`. Totals are known subtotals and may have partial coverage: cumulative baselines do not become additive daily consumption, and `codex exec` usage without demonstrable correlation to native rollout remains non-additive. `cached_input_tokens` is part of `input_tokens`; do not sum both dimensions as independent consumption. `cache_write_input_tokens` remains separate. The coordinator appears separately when evidence exists; native threads without an explicit association have `task_id=null`. Statuses and counts are observations that can become stale; `observed_running` or `stale` do not prove a process is alive. Exports use a metadata allowlist: messages, stdout, stderr, and full commands are not stored.
 
-Ao atualizar instalação existente, o instalador não sobrescreve destino: faça backup e mova a instalação anterior manualmente ou escolha outro destino, preservando política personalizada. A [referência de integração](model-router/references/integration.md) detalha opções e campos publicados.
+When updating an existing installation, the installer does not overwrite the destination: back up and move the previous installation manually or choose another destination, preserving custom policy. The [integration reference](model-router/references/integration.md) details options and published fields.
 
-## Configuração
+## Configuration
 
-Edite `routing.toml` da instalação ou passe `--policy`. A configuração exige `cost_order`, `complexity_profiles` e `profiles`; os perfis `economy`, `standard` e `strong` são obrigatórios. Cada perfil declara `model`, `reasoning_effort` e `allowed_efforts`. Modelos precisam constar em `cost_order`; `economy` deve usar o primeiro modelo e aceitar esforço `low`.
+Edit the installation's `routing.toml` or pass `--policy`. Configuration requires `cost_order`, `complexity_profiles`, and `profiles`; profiles `economy`, `standard`, and `strong` are required. Each profile declares `model`, `reasoning_effort`, and `allowed_efforts`. Models must appear in `cost_order`; `economy` must use the first model and accept `low` effort.
 
-Exemplo de formato de um perfil; substitua a tabela existente, sem duplicá-la:
+Example profile format; replace the existing table rather than duplicating it:
 
 ```toml
 [profiles.standard]
@@ -283,83 +307,85 @@ reasoning_effort = "medium"
 allowed_efforts = ["low", "medium", "high"]
 ```
 
-Esse trecho não substitui o arquivo completo. Para modelos diferentes, atualize também a ordem manual e verifique disponibilidade e esforços aceitos no seu cliente. Para tarefas não forçadas, o contrato pode pedir esforço permitido diferente do padrão. Testes/operações continuam forçados a `economy`/`low`; preencher contrato conflitante causa erro. Não use configuração ou rótulo de tarefa para contornar essa regra sem instrução explícita do usuário.
+This excerpt does not replace the full file. For different models, also update the manual order and check availability and supported efforts in your client. For non-forced tasks, the contract may request an allowed effort different from the default. Tests/operations remain forced to `economy`/`low`; a conflicting contract causes an error. Do not use configuration or task labels to bypass this rule without an explicit user instruction.
 
-## Validação e limites
+## Validation and limits
 
-O [registro histórico do roteador](docs/verification/model-router.md) documenta **16 testes unitários aprovados** e dry-runs anteriores à telemetria. A verificação final de telemetria registra **51/51 testes e smoke instalado aprovados** em [docs/verification/telemetry.md](docs/verification/telemetry.md). Dry-run só compõe comando e prompt; nenhuma execução real de `codex exec`, modelo pago ou aplicativo foi validada por essas verificações. Os registros não comprovam que descoberta funcionará em qualquer cliente.
+The [historical router record](docs/verification/model-router.md) documents **16 passing unit tests** and dry-runs predating telemetry. Final telemetry verification records **51/51 tests and an installed smoke check passing** in [docs/verification/telemetry.md](docs/verification/telemetry.md). Dry-run only constructs the command and prompt; those checks validated no real `codex exec`, paid model, or application execution. The records do not prove discovery will work in every client.
 
-A validação automatizada final do launcher e painel registrou 86 testes aprovados; revisão e instalação pessoal foram concluídas. O coletor reconhece metadados atuais `thread_spawn` e o formato legado `spawn` para recuperar relações de parentesco. Consulte [statusbar-usage.md](docs/verification/statusbar-usage.md) para evidências e limites de observação.
+Earlier launcher/dashboard validation recorded 86 passing tests; review and personal installation of that version were completed. That evidence does not validate the new runtime source; current verification is recorded in the [live status bar plan](docs/superpowers/plans/2026-11-21-live-statusbar.md). The collector recognizes current `thread_spawn` metadata and legacy `spawn` to recover parent relationships. See [statusbar-usage.md](docs/verification/statusbar-usage.md) for historical evidence.
 
-A suíte existente pode ser executada na cópia de desenvolvimento:
+Run the existing suite in the development checkout:
 
 ```sh
 rtk proxy python3 -m unittest discover -s tests -v
 ```
 
-No trabalho conduzido por agentes, autoria e execução de testes devem receber contratos econômicos separados conforme [AGENTS.md](AGENTS.md). O comando acima é uma instrução de desenvolvimento, não uma etapa obrigatória para usar a instalação.
+For agent-led work, test authoring and execution must receive separate economy contracts according to [AGENTS.md](AGENTS.md). The command above is a development instruction, not a required step for using the installation.
 
-A classificação semântica continua responsabilidade do coordenador. O roteador não mede preços ou economia, não consulta catálogo de modelos e não confirma modelo efetivo. A telemetria agrega dimensões de tokens reportadas pelas fontes, sem inferir faturamento nem garantir cobertura completa. Contexto adicional e coordenação também têm custo. Docker e testes continuam processos do sistema; selecionar modelo controla o agente que os conduz, não seu custo computacional.
+Semantic classification remains the coordinator's responsibility. The router does not measure prices or savings, query a model catalog, or verify the effective model. Telemetry aggregates token dimensions reported by sources, without inferring billing or guaranteeing complete coverage. Additional context and coordination also cost resources. Docker and tests remain system processes; model selection controls the agent conducting them, not their computational cost.
 
-## Problemas comuns
+## Common problems
 
-- **Destino já existe:** faça backup e mova manualmente a instalação anterior ou escolha outro `--dest`; o instalador não sobrescreve.
-- **Python incompatível:** disponibilize Python 3.11+ como `python3`.
-- **Skill não descoberta:** confira o destino reconhecido pelo cliente, abra nova sessão e invoque `$model-router`; ajuste o trecho de ativação para instalações personalizadas.
-- **Contrato ou TOML inválido:** confira campos, tipos e rota com `route`; não force perfil/modelo incompatível.
-- **CLI indisponível ou modelo recusado:** confira autenticação, disponibilidade e configuração local. Reporte a falha sem escalada automática.
-- **Diretório recusado por exigência Git:** use um projeto já aceito pelo CLI ou reporte bloqueio; não acrescente bypass silencioso.
-- **Permissões diferentes entre aplicativo e CLI:** não execute a alternativa até estabelecer equivalência. O novo processo não herda automaticamente overrides transitórios do aplicativo.
+- **Destination already exists:** back up and manually move the previous installation or choose another `--dest`; the installer does not overwrite.
+- **Incompatible Python:** make Python 3.11+ available as `python3`.
+- **Skill not discovered:** check the destination recognized by the client, open a new session, and invoke `$model-router`; adjust the activation excerpt for custom installations.
+- **Invalid contract or TOML:** check fields, types, and route with `route`; do not force an incompatible profile/model.
+- **Unavailable CLI or rejected model:** check authentication, availability, and local configuration. Report failure without automatic escalation.
+- **Directory rejected by Git requirement:** use a project already accepted by the CLI or report a blocker; do not silently add a bypass.
+- **Different permissions between application and CLI:** do not execute the alternative until equivalence is established. A new process does not automatically inherit temporary application overrides.
 
-## Estrutura
+## Structure
 
 ```text
-AGENTS.md                         Instruções de desenvolvimento deste repositório
-README.md                         Visão geral e uso do pacote
-install.sh                        Instalação local sem sobrescrever destino
+AGENTS.md                         Development instructions for this repository
+README.md                         Package overview and usage
+install.sh                        Local installation without overwriting destination
 model-router/
-  SKILL.md                        Procedimento de classificação e despacho
-  routing.toml                    Política local de custo e esforço
-  agents/openai.yaml              Metadados de descoberta da skill
-  public-manifest.json            Allowlist da skill e do bundle da barra
-  LICENSE                         Cópia intacta da licença pública
-  scripts/router.py               Validação JSON/TOML e alternativa Codex CLI
-  scripts/workflow.py             Seleção local, evidência e fallback
-  scripts/workflow_state.py       Estado operacional SQLite
-  scripts/strategy_contract.py    Protocolo neutro versionado
-  scripts/remote_strategy.py      Conector HTTPS para serviço opcional
-  scripts/public_package.py       Cópia restrita ao manifesto público
-  scripts/telemetry.py            CLI local de coleta e consulta
-  scripts/telemetry_core.py       Armazenamento, sincronização e exportação
-  scripts/telemetry_records.py    Normalização e dimensões reportadas de uso
-  scripts/router_telemetry.py     Integração opcional com execução real
-  scripts/statusbar_install.py    Instalação e remoção do launcher pessoal
-  scripts/codex_status.py         Launcher Codex com barra tmux adicional
-  scripts/telemetry_settings.py   Configuração fail-closed de coleta
-  scripts/usage_dashboard.py      Snapshot HTML local a partir de JSON
-  assets/usage.html               Interface offline do painel de uso
-  references/integration.md       Ativação e contratos de trabalhadores
-  references/workflow.md          Workflow, estratégia e diagnóstico
-  references/workflow.json        Exemplo de plano e catálogo explícito
-install-statusbar.sh              Atalho para instalar o launcher
+  SKILL.md                        Classification and dispatch procedure
+  routing.toml                    Local cost and effort policy
+  agents/openai.yaml              Skill discovery metadata
+  public-manifest.json            Skill and status bar bundle allowlist
+  LICENSE                         Complete copy of the public license
+  scripts/router.py               JSON/TOML validation and Codex CLI alternative
+  scripts/workflow.py             Local selection, evidence, and fallback
+  scripts/workflow_state.py       SQLite operational state
+  scripts/strategy_contract.py    Versioned neutral protocol
+  scripts/remote_strategy.py      HTTPS connector for optional service
+  scripts/public_package.py       Copy restricted to public manifest
+  scripts/localization.py         Locale selection and interface translations
+  scripts/telemetry.py            Local collection and query CLI
+  scripts/telemetry_core.py       Storage, synchronization, and export
+  scripts/telemetry_records.py    Normalization and reported usage dimensions
+  scripts/router_telemetry.py     Optional real-execution integration
+  scripts/statusbar_install.py    Personal launcher installation and removal
+  scripts/runtime_status.py       Read-only query to the existing runtime
+  scripts/codex_status.py         Codex launcher with additional tmux bar
+  scripts/telemetry_settings.py   Fail-closed collection configuration
+  scripts/usage_dashboard.py      Local HTML snapshot from JSON
+  assets/usage.html               Offline usage dashboard interface
+  references/integration.md       Activation and worker contracts
+  references/workflow.md          Workflow, strategy, and diagnostics
+  references/workflow.json        Example plan and explicit catalog
+install-statusbar.sh              Launcher installation shortcut
 tests/
-  test_router.py                  Testes unitários do roteador e executor
-  test_telemetry.py               Testes unitários da telemetria
-  test_router_telemetry.py        Testes da integração opcional de execução
-  test_statusbar_launcher_install.py Testes do launcher e instalador
-  test_statusbar_usage.py         Testes do painel de uso
-  skill-scenarios.md              Cenários de avaliação comportamental
+  test_router.py                  Router and executor unit tests
+  test_telemetry.py               Telemetry unit tests
+  test_router_telemetry.py        Optional execution integration tests
+  test_statusbar_launcher_install.py Launcher and installer tests
+  test_statusbar_usage.py         Usage dashboard tests
+  skill-scenarios.md              Behavioral evaluation scenarios
 docs/
-  superpowers/                    Especificação e plano históricos
-  verification/model-router.md    Verificação histórica do roteador
-  verification/telemetry.md       Verificação atual da telemetria
-  verification/statusbar-usage.md Estado da verificação do launcher/painel
+  superpowers/                    Historical specifications and plans
+  verification/model-router.md    Historical router verification
+  verification/telemetry.md       Telemetry verification record
+  verification/statusbar-usage.md Launcher/dashboard verification status
 ```
 
-A pasta `model-router/` contém o pacote instalado. Documentos de histórico e evidência ajudam a auditar o desenvolvimento; não são dependência de execução da skill.
+The `model-router/` directory contains the installed package. Historical and evidence documents help audit development; they are not runtime dependencies of the skill.
 
-## Licença
+## License
 
 Copyright © 2026 alesjr ([@alesjr](https://github.com/alesjr)).
 
-Este projeto usa uma [licença própria de uso não comercial com atribuição](LICENSE). Você pode baixar, usar, executar, copiar, modificar e compartilhar gratuitamente para fins não comerciais, preservando os créditos ao autor, o link do projeto, o aviso de direitos autorais e a licença nas cópias e obras derivadas. Uso comercial exige autorização prévia por escrito do titular dos direitos. Consulte o texto completo em [LICENSE](LICENSE).
+This project uses a [custom non-commercial license with attribution](LICENSE). You may download, use, run, copy, modify, and share it free of charge for non-commercial purposes, preserving author attribution, the project link, the copyright notice, and the license in copies and derivative works. Commercial use requires prior written authorization from the copyright holder. Read the complete terms in [LICENSE](LICENSE).

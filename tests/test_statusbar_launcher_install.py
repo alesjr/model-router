@@ -1,6 +1,7 @@
 """Contract tests for safe status formatting, passthrough and installation."""
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 import sys
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "model-router" / "scripts"
@@ -28,24 +30,83 @@ from telemetry_settings import get_settings
 
 
 class StatusFormattingTests(unittest.TestCase):
-    def test_counts_observed_workers_only_and_separates_requested_reported_and_stale(self):
-        line = statusbar.format_status({
+    def test_scope_remains_visible_when_three_model_groups_are_compacted(self):
+        payload = {
+            "available": True,
+            "scope": {"kind": "project", "id": None, "project": "/work/Skills"},
             "agents": [
-                {"role": "coordinator", "status": "observed_running", "model_reported": "nope"},
-                {"role": "worker", "status": "observed_running", "model_reported": "gpt-6-luna"},
-                {"role": "worker", "status": "observed_running", "model_requested": "gpt-6.1-sol"},
-                {"role": "worker", "status": "stale", "model_reported": "gpt-6-astra"},
-                {"role": "worker", "status": "unknown"},
+                {"status": "active", "model_reported": model}
+                for model in ("gpt-6.1", "gpt-6.2", "gpt-6.3")
+            ],
+        }
+        for width in (80, 45):
+            with self.subTest(width=width):
+                rendered = statusbar.format_status(payload, width=width)
+                self.assertIn("3", rendered)
+                self.assertIn("Skills", rendered)
+                self.assertRegex(rendered.lower(), r"projeto|proj")
+                self.assertLessEqual(len(rendered), width)
+                if width == 45:
+                    self.assertRegex(rendered, r"\+\d+ modelos")
+
+    def test_session_scope_is_labeled_as_session(self):
+        rendered = statusbar.format_status({
+            "available": True,
+            "scope": {"kind": "session", "id": "11111111-1111-4111-8111-111111111111",
+                      "project": "/work/Skills"},
+            "agents": [{"status": "active", "model_reported": "gpt-6.1"}],
+        }, width=80)
+        self.assertIn("1", rendered)
+        self.assertRegex(rendered.lower(), r"sess[aã]o")
+        self.assertLessEqual(len(rendered), 80)
+
+    def test_counts_running_coordinators_and_workers_without_historical_unknowns(self):
+        line = statusbar.format_status({
+            "available": True,
+            "agents": [
+                {"role": "coordinator", "status": "active", "model_reported": "gpt-6.2-astra"},
+                {"role": "worker", "status": "active", "model_reported": "gpt-6-luna"},
+                {"role": "worker", "status": "active", "model_reported": "gpt-6.1-sol"},
+                {"role": "worker", "status": "completed", "model_reported": "gpt-6-astra"},
+                {"role": "worker", "status": "notLoaded"},
             ]
         })
-        self.assertIn("2", line)
+        self.assertIn("3", line)
         self.assertIn("gpt-6-luna", line)
         self.assertIn("gpt-6.1-sol", line)
-        self.assertNotIn("nope", line)
-        self.assertTrue(any(word in line.lower() for word in ("stale", "incerto", "unknown")))
+        self.assertIn("gpt-6.2-astra", line)
+        self.assertNotIn("stale", line.lower())
+        self.assertNotIn("unknown", line.lower())
+
+    def test_live_format_separates_waiting_missing_and_unavailable_from_zero(self):
+        waiting = statusbar.format_status({"available": True, "agents": [
+            {"role": "worker", "status": "active", "active_flags": ["waitingOnApproval"]},
+            {"role": "worker", "status": "active", "active_flags": ["waitingOnUserInput"]},
+            {"role": "worker", "status": "active"},
+        ]})
+        self.assertIn("Rodando: 1", waiting)
+        self.assertIn("aguardando: 2", waiting.lower())
+        self.assertIn("modelo não informado", waiting.lower())
+        self.assertIn("0", statusbar.format_status({"available": True, "agents": []}))
+        unavailable = statusbar.format_status({"available": False, "agents": []})
+        self.assertIn("indisponíveis", unavailable)
+        self.assertNotIn("0", unavailable)
+
+    def test_model_versions_remain_distinct_and_width_is_respected(self):
+        rendered = statusbar.format_status({"available": True, "agents": [
+            {"role": "worker", "status": "active", "model_reported": "gpt-6.1"},
+            {"role": "worker", "status": "active", "model_reported": "gpt-6.2"},
+        ]}, width=32)
+        self.assertLessEqual(len(rendered), 32)
+        full = statusbar.format_status({"available": True, "agents": [
+            {"role": "worker", "status": "active", "model_reported": "gpt-6.1"},
+            {"role": "worker", "status": "active", "model_reported": "gpt-6.2"},
+        ]}, width=239)
+        self.assertIn("6.1", full)
+        self.assertIn("6.2", full)
 
     def test_control_and_tmux_format_injection_are_sanitized_and_bounded(self):
-        payload = {"agents": [{"role": "worker", "status": "observed_running",
+        payload = {"available": True, "agents": [{"role": "worker", "status": "active",
                                "model_reported": "#(touch /tmp/pwn)\n\x1b[31m" + "x" * 500}]}
         rendered = statusbar.format_status(payload)
         self.assertNotIn("#(", rendered)
@@ -55,6 +116,44 @@ class StatusFormattingTests(unittest.TestCase):
 
 
 class LauncherDecisionTests(unittest.TestCase):
+    def test_status_cli_disabled_is_offline_and_does_not_query_runtime(self):
+        output = io.StringIO()
+        with patch.object(statusbar, "get_settings", return_value={"enabled": False}) as settings, \
+             patch.object(statusbar.RuntimeStatusClient, "snapshot",
+                          side_effect=AssertionError("runtime queried")) as snapshot, \
+             patch.object(statusbar.subprocess, "Popen",
+                          side_effect=AssertionError("process spawned")), \
+             patch.object(statusbar.subprocess, "run",
+                          side_effect=AssertionError("process invoked")), \
+             redirect_stdout(output):
+            result = statusbar.main(["status", "--project", "/work/Skills", "--json"])
+        self.assertEqual(result, 1)
+        self.assertIn('"reason": "monitoring_disabled"', output.getvalue())
+        settings.assert_called_once()
+        snapshot.assert_not_called()
+
+    def test_status_cli_enabled_emits_runtime_json_without_side_effects(self):
+        runtime_payload = {
+            "available": True,
+            "source": "codex_runtime",
+            "scope": {"kind": "project", "id": None, "project": "/work/Skills"},
+            "agents": [{"thread_id": "root", "status": "active", "model_reported": "gpt-6.1"}],
+            "counts": {"active": 1},
+        }
+        output = io.StringIO()
+        with patch.object(statusbar, "get_settings", return_value={"enabled": True}) as settings, \
+             patch.object(statusbar.RuntimeStatusClient, "snapshot",
+                          return_value=runtime_payload) as snapshot, \
+             patch.object(statusbar.subprocess, "Popen",
+                          side_effect=AssertionError("process spawned")), \
+             patch.object(statusbar.subprocess, "run",
+                          side_effect=AssertionError("process invoked")), \
+             redirect_stdout(output):
+            result = statusbar.main(["status", "--project", "/work/Skills", "--json"])
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue()), runtime_payload)
+        settings.assert_called_once()
+        snapshot.assert_called_once()
     def test_wrapper_only_for_enabled_interactive_top_level_tui_commands(self):
         self.assertTrue(statusbar.should_wrap([], is_tty=True, nested=False, enabled=True))
         self.assertTrue(statusbar.should_wrap(["resume"], is_tty=True, nested=False, enabled=True))

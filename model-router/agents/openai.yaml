@@ -1,4 +1,4 @@
 interface:
   display_name: "Model Router"
-  short_description: "Roteie tarefas por política, modelo e esforço"
-  default_prompt: "Use $model-router para rotear esta tarefa por política e complexidade."
+  short_description: "Route tasks by policy, model, and effort"
+  default_prompt: "Use $model-router to route this task by policy and complexity."

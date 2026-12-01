@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Uso local do projeto</title>
+<title>Local project usage</title>
 <style>
 :root { color-scheme: light dark; font: 16px system-ui,sans-serif; }
 body { max-width: 1000px; margin: 3rem auto; padding: 0 1rem; }
@@ -18,31 +18,31 @@ th,td { text-align:right; padding:.65rem; border-bottom:1px solid #8886; }
 th:first-child,td:first-child { text-align:left; overflow-wrap:anywhere; }
 .meta { opacity:.8; font-size:.9rem; } output { display:block; margin-top:1rem; }
 </style>
-<h1>Uso local do projeto</h1>
+<h1>Local project usage</h1>
 <p id="snapshot" class="meta"></p>
 <p id="settings" class="meta"></p>
-<label>Período <select id="period"><option value="daily">Diário</option><option value="weekly" selected>Semanal</option><option value="cumulative">Acumulado</option></select></label>
-<label>Data <input type="date" id="date" required></label>
+<label>Period <select id="period"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="cumulative">Cumulative</option></select></label>
+<label>Date <input type="date" id="date" required></label>
 <div class="metrics">
-<div class="metric">Total conhecido<strong id="total_tokens"></strong></div>
-<div class="metric">Entrada<strong id="input_tokens"></strong></div>
-<div class="metric">Entrada em cache<strong id="cached_input_tokens"></strong></div>
-<div class="metric">Saída<strong id="output_tokens"></strong></div>
+<div class="metric">Known total<strong id="total_tokens"></strong></div>
+<div class="metric">Input<strong id="input_tokens"></strong></div>
+<div class="metric">Cached input<strong id="cached_input_tokens"></strong></div>
+<div class="metric">Output<strong id="output_tokens"></strong></div>
 </div>
 <output id="coverage" aria-live="polite"></output>
 <p id="freshness" class="meta"></p>
-<h2>Modelo reportado</h2>
-<div class="scroll"><table><thead><tr><th>Modelo</th><th>Entrada</th><th>Cache</th><th>Saída</th><th>Total conhecido</th></tr></thead><tbody id="models"></tbody></table></div>
-<h2>Sessão</h2>
-<div class="scroll"><table><thead><tr><th>Sessão</th><th>Total conhecido</th></tr></thead><tbody id="sessions"></tbody></table></div>
-<p class="meta">Valores são registros locais. Cache integra entrada; raciocínio integra saída. Totais conhecidos podem ser parciais. Modelo reportado não comprova backend. Snapshot não sincroniza fontes; gere novamente após sync ou watch para atualizar.</p>
+<h2>Reported model</h2>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Input</th><th>Cache</th><th>Output</th><th>Known total</th></tr></thead><tbody id="models"></tbody></table></div>
+<h2>Session</h2>
+<div class="scroll"><table><thead><tr><th>Session</th><th>Known total</th></tr></thead><tbody id="sessions"></tbody></table></div>
+<p class="meta">Values are local records. Cache is part of input; reasoning is part of output. Known totals may be partial. A reported model does not verify the backend. A snapshot does not sync sources; regenerate after sync or watch to update it.</p>
 <script id="usage-data" type="application/json">/*__USAGE_DATA__*/null</script>
 <script>
 "use strict";
 const payload=JSON.parse(document.getElementById("usage-data").textContent);
 const fields=payload.fields, data=payload.data;
 const el=id=>document.getElementById(id);
-const display=value=>value===null||value===undefined?"Indisponível":value.toLocaleString("pt-BR");
+const display=value=>value===null||value===undefined?"Unavailable":value.toLocaleString("en");
 const dayNumber=value=>Math.floor(Date.parse(value+"T00:00:00Z")/86400000);
 function aggregate(rows) {
   const totals={},partial=[];
@@ -86,20 +86,20 @@ function table(id,rows,keys) {
     for(const key of keys) { const cell=document.createElement("td");cell.textContent=display(tokens[key]);row.append(cell); }
     target.append(row);
   }
-  if(!rows.size) {const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=keys.length+1;cell.textContent="Sem dados publicados neste período";row.append(cell);target.append(row);}
+  if(!rows.size) {const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=keys.length+1;cell.textContent="No data published in this period";row.append(cell);target.append(row);}
 }
 function render() {
   const date=el("date").value;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(dayNumber(date))) return;
   const current=view(el("period").value,date);
   for(const key of ["total_tokens","input_tokens","cached_input_tokens","output_tokens"]) el(key).textContent=display(current.totals[key]);
-  el("coverage").textContent="Cobertura: "+(current.no_data?"indisponível":current.complete?"completa":"parcial")+(current.missing?" · dias sem publicação":"")+(current.diagnostics?" · publicações indisponíveis/inválidas":"");
-  el("freshness").textContent="Última coleta publicada: "+(current.last_sync||"indisponível")+" · Fuso: "+(current.timezone||"indisponível");
+  el("coverage").textContent="Coverage: "+(current.no_data?"unavailable":current.complete?"complete":"partial")+(current.missing?" · days without publication":"")+(current.diagnostics?" · unavailable/invalid publications":"");
+  el("freshness").textContent="Last published collection: "+(current.last_sync||"unavailable")+" · Timezone: "+(current.timezone||"unavailable");
   table("models",current.by_model,["input_tokens","cached_input_tokens","output_tokens","total_tokens"]);
   table("sessions",current.by_session,["total_tokens"]);
 }
-el("snapshot").textContent="Snapshot gerado: "+payload.generated_at;
-el("settings").textContent="Coleta "+(payload.settings.enabled?"ativada":"desativada")+" · "+payload.settings.reason;
+el("snapshot").textContent="Snapshot generated: "+payload.generated_at;
+el("settings").textContent="Collection "+(payload.settings.enabled?"enabled":"disabled")+" · "+payload.settings.reason;
 el("date").value=payload.initial.date;
 el("period").addEventListener("change",render);el("date").addEventListener("change",render);render();
 </script>

@@ -14,6 +14,8 @@ import sys
 import tempfile
 import uuid
 
+from localization import configure_parser, display_message, tr
+
 from public_package import copy_public_package
 from telemetry_settings import _global_path, _read, get_settings, set_telemetry
 
@@ -317,7 +319,8 @@ def uninstall_statusbar(prefix: Path, bashrc: Path) -> dict:
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    configure_parser()
+    parser = argparse.ArgumentParser(description=tr(__doc__))
     parser.add_argument("--prefix", type=Path, default=Path.home() / ".local")
     parser.add_argument("--bashrc", type=Path, default=Path.home() / ".bashrc")
     parser.add_argument("--enable-telemetry", action="store_true")
@@ -331,7 +334,7 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError, RuntimeError) as exc:
-        print(f"Statusbar installation: {exc}", file=sys.stderr)
+        print(tr("Statusbar installation: {error}", error=display_message(exc)), file=sys.stderr)
         return 1
 
 

@@ -592,7 +592,8 @@ class Telemetry:
                 effort = efforts[(tid, turn)]
                 last_seen = max([e["timestamp"] for e in observed if e["timestamp"]] + [invocation.get("finished_at") or invocation.get("started_at") or ""], default="") or None
                 base_state = state
-                if timestamp(last_seen) and (now - timestamp(last_seen)).total_seconds() > stale_after:
+                if (state not in {"completed", "failed"} and timestamp(last_seen)
+                        and (now - timestamp(last_seen)).total_seconds() > stale_after):
                     state = "stale"
                 agents.append({"thread_id": tid, "session_id": self._session(tid, threads), "parent_thread_id": t["parent_thread_id"],
                                "origin": "router" if linked else "native", "role": "worker" if linked or t["parent_thread_id"] else "coordinator" if t["root_observed"] else "unknown",

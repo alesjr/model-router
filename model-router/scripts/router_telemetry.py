@@ -18,7 +18,7 @@ def _plain_execute(command, prompt, result, timeout, settings):
         completed = subprocess.run(command, input=prompt, text=True, capture_output=True,
                                    timeout=timeout, check=False)
     except FileNotFoundError:
-        result.update(status="unavailable", stderr="Codex CLI indisponível")
+        result.update(status="unavailable", stderr="Codex CLI unavailable")
     except subprocess.TimeoutExpired as exc:
         def output(value):
             return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
@@ -175,7 +175,7 @@ def execute(command, prompt, result, task, project, timeout):
         else:
             result.update(status="success" if returncode == 0 else "failed", returncode=returncode)
     except FileNotFoundError:
-        result.update(status="unavailable", stderr="Codex CLI indisponível")
+        result.update(status="unavailable", stderr="Codex CLI unavailable")
     finally:
         active.clear()
         for reader in readers:

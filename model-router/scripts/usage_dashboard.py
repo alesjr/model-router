@@ -6,9 +6,12 @@ import argparse
 from datetime import date as calendar_date, datetime, timedelta, timezone
 import json
 import os
+import sys
 from pathlib import Path, PurePosixPath
 import webbrowser
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from localization import configure_parser, display_message, localize_dashboard, tr
 
 
 FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
@@ -208,7 +211,7 @@ def build_dashboard(project: Path, logs_dir: Path | None = None,
     data = read_usage(logs)
     payload = {"data": data, "initial": usage_view(data), "fields": FIELDS,
                "generated_at": datetime.now(timezone.utc).isoformat(),
-               "settings": {"enabled": settings["enabled"], "reason": settings["reason"]}}
+               "settings": {"enabled": settings["enabled"], "reason": display_message(settings["reason"])}}
     def browser_data(value):
         # Decimal strings preserve counters beyond JavaScript's safe integer range.
         if isinstance(value, dict):
@@ -220,7 +223,7 @@ def build_dashboard(project: Path, logs_dir: Path | None = None,
 
     encoded = json.dumps(browser_data(payload), ensure_ascii=True, allow_nan=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     template = Path(__file__).resolve().parents[1] / "assets" / "usage.html"
-    html = template.read_text(encoding="utf-8").replace("/*__USAGE_DATA__*/null", encoded)
+    html = localize_dashboard(template.read_text(encoding="utf-8")).replace("/*__USAGE_DATA__*/null", encoded)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(html, encoding="utf-8")
     if open_browser:
@@ -229,14 +232,19 @@ def build_dashboard(project: Path, logs_dir: Path | None = None,
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Generate an offline usage snapshot from published JSON")
+    configure_parser()
+    parser = argparse.ArgumentParser(description=tr("Generate an offline usage snapshot from published JSON"))
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument("--logs-dir", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--open", action="store_true", dest="open_browser")
     args = parser.parse_args(argv)
-    print(build_dashboard(args.project, args.logs_dir, args.output, args.open_browser))
-    return 0
+    try:
+        print(build_dashboard(args.project, args.logs_dir, args.output, args.open_browser))
+        return 0
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(tr("Usage dashboard: {error}", error=display_message(exc)), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

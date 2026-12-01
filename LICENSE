@@ -1,61 +1,59 @@
-LICENÇA PRÓPRIA DE USO NÃO COMERCIAL COM ATRIBUIÇÃO
+CUSTOM NON-COMMERCIAL LICENSE WITH ATTRIBUTION
 
 Copyright © 2026 alesjr (@alesjr)
-Projeto: https://github.com/alesjr/model-router
+Project: https://github.com/alesjr/model-router
 
-1. Objeto e permissão
+1. Scope and permission
 
-Esta licença se aplica ao código, à documentação e aos demais arquivos deste
-projeto sobre os quais o titular acima possui direitos autorais, referidos aqui
-como "Software". Materiais de terceiros que tenham licença própria permanecem
-sujeitos aos respectivos termos.
+This license applies to the code, documentation, and other files in this
+project for which the holder named above owns the copyright, referred to here
+as the "Software". Third-party materials with their own licenses remain
+subject to their respective terms.
 
-É concedida gratuitamente permissão para baixar, usar, executar, copiar,
-modificar e redistribuir o Software, em sua forma original ou modificada,
-exclusivamente para fins não comerciais e desde que sejam cumpridas as
-condições abaixo.
+Permission is granted free of charge to download, use, run, copy, modify,
+and redistribute the Software, in its original or modified form, exclusively
+for non-commercial purposes and subject to the conditions below.
 
-2. Atribuição e preservação dos avisos
+2. Attribution and preservation of notices
 
-Todas as cópias e redistribuições do Software, inclusive versões modificadas e
-obras derivadas, devem preservar o aviso de direitos autorais acima e o texto
-integral desta licença. Devem também incluir créditos a alesjr
-(@alesjr) e o link do projeto:
+All copies and redistributions of the Software, including modified versions
+and derivative works, must preserve the copyright notice above and the full
+text of this license. They must also include attribution to alesjr
+(@alesjr) and the project link:
 https://github.com/alesjr/model-router
 
-As condições desta licença continuam aplicáveis ao Software e às suas
-modificações quando incluídos em obras derivadas ou em outros materiais.
-A redistribuição não pode conceder direitos sobre o Software que contrariem
-estas condições. Os créditos não implicam endosso do autor a versões
-modificadas, obras derivadas ou seus responsáveis.
+The conditions of this license continue to apply to the Software and its
+modifications when included in derivative works or other materials.
+Redistribution may not grant rights over the Software that conflict with
+these conditions. Attribution does not imply the author's endorsement of
+modified versions, derivative works, or those responsible for them.
 
-3. Restrição de uso comercial
+3. Restriction on commercial use
 
-É proibido usar, executar, copiar, modificar ou redistribuir o Software para
-fins comerciais sem autorização prévia por escrito do titular dos direitos.
-Para esta licença, uso comercial é aquele principalmente voltado à obtenção
-de vantagem comercial ou remuneração financeira, incluindo uso em produtos,
-serviços ou atividades com essa finalidade, ainda que o Software não seja
-vendido separadamente.
+Using, running, copying, modifying, or redistributing the Software for
+commercial purposes is prohibited without prior written authorization from
+the copyright holder. For this license, commercial use means use primarily
+intended to obtain commercial advantage or financial compensation, including
+use in products, services, or activities for that purpose, even when the
+Software is not sold separately.
 
-Os créditos e a disponibilização gratuita de uma cópia não dispensam essa
-autorização quando a finalidade do uso for comercial.
+Attribution and making a copy available free of charge do not waive this
+authorization requirement when the purpose of the use is commercial.
 
-4. Ausência de garantia e limites de responsabilidade
+4. Disclaimer of warranty and limitation of liability
 
-O Software é fornecido no estado em que se encontra. Na medida permitida pela
-legislação aplicável, o titular dos direitos não oferece garantias expressas
-ou implícitas quanto ao Software, incluindo adequação a uma finalidade,
-funcionamento sem erros ou continuidade de funcionamento.
+The Software is provided as is. To the extent permitted by applicable law,
+the copyright holder provides no express or implied warranties regarding
+the Software, including fitness for a purpose, error-free operation, or
+continuity of operation.
 
-Na medida permitida pela legislação aplicável, o titular dos direitos não
-responde por perdas ou danos decorrentes do uso ou da impossibilidade de uso
-do Software. Esta disposição não exclui nem limita direitos,
-responsabilidades ou garantias que não possam ser excluídos ou limitados por
-lei.
+To the extent permitted by applicable law, the copyright holder is not
+liable for losses or damages arising from the use or inability to use the
+Software. This provision does not exclude or limit rights, liabilities,
+or warranties that cannot be excluded or limited by law.
 
-5. Reserva de direitos
+5. Reservation of rights
 
-Todos os direitos não concedidos expressamente por esta licença permanecem
-reservados ao respectivo titular. Permissões adicionais, inclusive para uso
-comercial, dependem de autorização prévia por escrito do titular dos direitos.
+All rights not expressly granted by this license remain reserved to the
+respective holder. Additional permissions, including for commercial use,
+require prior written authorization from the copyright holder.

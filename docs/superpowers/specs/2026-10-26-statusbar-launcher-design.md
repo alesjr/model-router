@@ -1,5 +1,7 @@
 # Launcher Codex, uso local em HTML e controle de telemetria
 
+Refinamento de 2026-11-21: fonte e contagem da barra foram substituídas pelo [design de estado atual do runtime](2026-11-21-live-statusbar-design.md). Os detalhes abaixo registram a proposta histórica; não definem a fonte vigente da barra.
+
 Status: **APROVADO** pelo usuário em 2026-10-26, incluindo launcher, HTML local e controle de telemetria. Implementação e instalação pessoal autorizadas; sem execução de inferência para validação.
 
 ## Objetivo e escolha confirmada
