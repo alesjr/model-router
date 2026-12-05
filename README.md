@@ -1,5 +1,7 @@
 # Model router
 
+![A playful illustration of models passing tasks along a routing path](model-router/assets/model-router-banner.png)
+
 Model router distributes tasks among models according to complexity and a local cost policy. Its purpose is to keep test authoring, test execution, and operations from consuming the same model used for difficult decisions or implementations.
 
 The package combines a **skill**, which guides classification and worker dispatch, with a **Python script**, which validates JSON contracts and TOML policy and supports execution through `codex exec`. Routing selects the next worker or process. It does not change the parent agent's model or effort; the parent still incurs coordination costs.
@@ -383,6 +385,10 @@ docs/
 ```
 
 The `model-router/` directory contains the installed package. Historical and evidence documents help audit development; they are not runtime dependencies of the skill.
+
+## Contributing
+
+If Model router is useful to you, please give the repository a star and help it grow by opening issues or contributing pull requests. Ideas for future improvements include support for Claude and other agent systems; these are not supported by this package today. Contributions and use must follow the project's [non-commercial license](LICENSE).
 
 ## License
 
